@@ -1,11 +1,12 @@
 #!/bin/zsh
-# Builds Winery and packages it as build/Winery.app
+# Builds Winery and packages it as build.noindex/Winery.app
+# (".noindex" keeps Spotlight and Launchpad from listing this copy next to the installed app)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release
 
-APP=build/Winery.app
+APP=build.noindex/Winery.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Winery "$APP/Contents/MacOS/Winery"
@@ -27,4 +28,5 @@ fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 codesign --force --sign - "$APP"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
 echo "Done: $APP"

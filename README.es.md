@@ -62,7 +62,7 @@ cd winery
 ./build.sh
 ```
 
-La app queda en `build/Winery.app`.
+La app queda en `build.noindex/Winery.app`.
 
 ## Cómo se usa
 
