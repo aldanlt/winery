@@ -10,56 +10,62 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                Section("Botellas") {
+                Section("Bottles") {
                     ForEach(store.bottles) { b in
-                        HStack {
-                            Label(b.config.name, systemImage: "shippingbox")
+                        HStack(spacing: 10) {
+                            Image(systemName: "cylinder.split.1x2.fill")
+                                .foregroundStyle(Color.barrica.gradient)
+                            Text(b.config.name)
                             Spacer()
                             if store.busy[b.id] != nil { ProgressView().controlSize(.small) }
                         }
+                        .padding(.vertical, 2)
                         .tag(b.id)
                         .contextMenu {
-                            Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([b.url]) }
+                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([b.url]) }
                             Divider()
-                            Button("Eliminar…", role: .destructive) { toDelete = b }
+                            Button("Delete…", role: .destructive) { toDelete = b }
                         }
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 240)
             .toolbar {
                 ToolbarItem {
-                    Button { showCreate = true } label: { Label("Nueva botella", systemImage: "plus") }
-                        .help("Nueva botella")
+                    Button { showCreate = true } label: { Label("New Bottle", systemImage: "plus") }
+                        .help("New Bottle")
                         .disabled(store.wine == nil)
                 }
             }
         } detail: {
-            if store.wine == nil {
-                WineMissingView()
-            } else if let id = selection, store.bottle(id) != nil {
-                BottleDetailView(bottleID: id).id(id)
-            } else {
-                ContentUnavailableView {
-                    Label("Ninguna botella seleccionada", systemImage: "shippingbox")
-                } description: {
-                    Text("Una botella es un Windows aislado donde instalas programas y sus requisitos.")
-                } actions: {
-                    Button("Crear botella") { showCreate = true }.buttonStyle(.borderedProminent)
+            ZStack {
+                BarricaBackdrop()
+                if store.wine == nil {
+                    WineMissingView()
+                } else if let id = selection, store.bottle(id) != nil {
+                    BottleDetailView(bottleID: id).id(id)
+                } else {
+                    EmptyStateView { showCreate = true }
                 }
             }
         }
         .sheet(isPresented: $showCreate) {
-            CreateBottleView { selection = $0 }
+            CreateBottleView { selection = $0 }.environmentObject(store)
         }
         .sheet(isPresented: Binding(get: { !store.pendingOpen.isEmpty },
                                     set: { if !$0 { store.pendingOpen.removeAll() } })) {
-            OpenWithBottleView(preselected: selection)
+            OpenWithBottleView(preselected: selection).environmentObject(store)
         }
-        .confirmationDialog("¿Eliminar la botella «\(toDelete?.config.name ?? "")»?",
+        .sheet(item: $store.folderRequest) { request in
+            if let b = store.bottle(request.bottleID) {
+                AddFolderView(bottle: b, folder: request.url).environmentObject(store)
+            }
+        }
+        .onChange(of: store.folderRequest?.bottleID) { _, id in if let id { selection = id } }
+        .confirmationDialog("Delete the bottle “\(toDelete?.config.name ?? "")”?",
                             isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
                             titleVisibility: .visible) {
-            Button("Mover a la Papelera", role: .destructive) {
+            Button("Move to Trash", role: .destructive) {
                 if let b = toDelete {
                     if selection == b.id { selection = nil }
                     Task { await store.delete(b) }
@@ -67,22 +73,51 @@ struct ContentView: View {
                 toDelete = nil
             }
         } message: {
-            Text("Se borran también los programas instalados dentro. Podrás recuperarla de la Papelera mientras no la vacíes.")
+            Text("Programs installed inside it are deleted too. You can restore it from the Trash until you empty it.")
         }
         .onAppear { if selection == nil { selection = store.bottles.first?.id } }
     }
 }
 
+struct EmptyStateView: View {
+    var create: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "cylinder.split.1x2")
+                .font(.system(size: 54, weight: .light))
+                .foregroundStyle(Color.barrica.gradient)
+            Text("No bottle selected").font(.title2.bold())
+            Text("A bottle is an isolated Windows where you install programs and their requirements.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 340)
+            Button("Create Bottle", action: create)
+                .glassButton(prominent: true)
+                .controlSize(.large)
+        }
+        .padding(36)
+        .glassCard(cornerRadius: 28)
+    }
+}
+
 struct WineMissingView: View {
     @EnvironmentObject var store: BottleStore
+
     var body: some View {
-        ContentUnavailableView {
-            Label("No se encuentra Wine", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text("Barrica usa el Wine oficial de WineHQ instalado en /Applications (Wine Stable, Staging o Devel).")
-        } actions: {
-            Button("Volver a buscar") { store.redetectWine() }
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(.orange)
+            Text("Wine was not found").font(.title2.bold())
+            Text("Barrica uses the official WineHQ build installed in /Applications (Wine Stable, Staging or Devel).")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 360)
+            Button("Search Again") { store.redetectWine() }.glassButton()
         }
+        .padding(36)
+        .glassCard(cornerRadius: 28)
     }
 }
 
@@ -95,34 +130,38 @@ struct CreateBottleView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Nueva botella").font(.title2.bold())
+            Text("New Bottle").font(.title2.bold())
             Form {
-                TextField("Nombre", text: $name, prompt: Text("Por ejemplo: Juegos"))
-                Picker("Versión de Windows", selection: $version) {
+                TextField("Name", text: $name, prompt: Text("For example: Games"))
+                Picker("Windows version", selection: $version) {
                     ForEach(WindowsVersion.allCases) { Text($0.label).tag($0) }
                 }
             }
             .formStyle(.grouped)
-            Text("Se crea en ~/Library/Application Support/Barrica/Bottles. Tarda unos segundos la primera vez.")
+            .scrollContentBackground(.hidden)
+            Text("It is stored in ~/Library/Application Support/Barrica/Bottles. The first setup takes a few seconds.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Crear") {
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .glassButton()
+                Button("Create") {
                     let b = store.create(name: name.trimmingCharacters(in: .whitespaces), version: version)
                     onCreated(b.id)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .glassButton(prominent: true)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .padding(22)
+        .frame(width: 460)
     }
 }
 
-/// Elegir botella para archivos abiertos desde el Finder.
+/// Pick a bottle for files opened from Finder.
 struct OpenWithBottleView: View {
     @EnvironmentObject var store: BottleStore
     @Environment(\.dismiss) private var dismiss
@@ -131,34 +170,38 @@ struct OpenWithBottleView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("¿En qué botella lo abro?").font(.title2.bold())
+            Text("Which bottle should open it?").font(.title2.bold())
             ForEach(store.pendingOpen, id: \.self) { url in
-                Label(url.lastPathComponent, systemImage: "doc").foregroundStyle(.secondary)
+                Label(url.lastPathComponent, systemImage: url.hasDirectoryPath ? "folder" : "doc").foregroundStyle(.secondary)
             }
             if store.bottles.isEmpty {
-                Text("Todavía no tienes botellas. Crea una primero con el botón +.")
+                Text("You have no bottles yet. Create one first with the + button.")
             } else {
-                Picker("Botella", selection: $choice) {
+                Picker("Bottle", selection: $choice) {
                     ForEach(store.bottles) { Text($0.config.name).tag(Optional($0.id)) }
                 }
             }
             HStack {
                 Spacer()
-                Button("Cancelar", role: .cancel) { store.pendingOpen.removeAll(); dismiss() }
+                Button("Cancel", role: .cancel) { store.pendingOpen.removeAll(); dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Abrir") {
-                    if let id = choice, let b = store.bottle(id) {
-                        for url in store.pendingOpen { store.open(url, in: b) }
-                    }
+                    .glassButton()
+                Button("Open") {
+                    let urls = store.pendingOpen
                     store.pendingOpen.removeAll()
                     dismiss()
+                    if let id = choice, let b = store.bottle(id) {
+                        // Let this sheet close before "Add Folder" opens.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.route(urls, to: b) }
+                    }
                 }
                 .keyboardShortcut(.defaultAction)
+                .glassButton(prominent: true)
                 .disabled(choice == nil)
             }
         }
-        .padding(20)
-        .frame(width: 420)
+        .padding(22)
+        .frame(width: 440)
         .onAppear { choice = preselected ?? store.bottles.first?.id }
     }
 }

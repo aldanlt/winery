@@ -1,6 +1,6 @@
 import Foundation
 
-/// Dónde está Wine y Winetricks, y con qué variables de entorno se lanzan.
+/// Where Wine and Winetricks live, and the environment they run with.
 struct WineEnvironment {
     let bin: URL
     let winetricks: URL?
@@ -29,8 +29,8 @@ struct WineEnvironment {
         return nil
     }
 
-    /// Entorno para un proceso de Wine en una botella.
-    /// `extraOverrides` se antepone a los overrides fijos (p. ej. para no pedir Mono/Gecko al crear).
+    /// Environment for a Wine process in a bottle.
+    /// `extraOverrides` goes before the fixed overrides (e.g. to skip Mono/Gecko during setup).
     func environment(prefix: URL, verbose: Bool, extraOverrides: String? = nil) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path
@@ -38,7 +38,7 @@ struct WineEnvironment {
         env["WINESERVER"] = wineserver.path
         env["MVK_CONFIG_LOG_LEVEL"] = verbose ? "2" : "0"
         if verbose { env.removeValue(forKey: "WINEDEBUG") } else { env["WINEDEBUG"] = "-all" }
-        // winemenubuilder crea accesos y asociaciones de archivos fuera de la botella: lo desactivamos.
+        // winemenubuilder creates shortcuts and file associations outside the bottle: turn it off.
         var overrides = "winemenubuilder.exe=d"
         if let extra = extraOverrides { overrides = extra + ";" + overrides }
         env["WINEDLLOVERRIDES"] = overrides
@@ -48,7 +48,7 @@ struct WineEnvironment {
     }
 }
 
-/// Lanza un proceso y va pasando su salida (stdout + stderr) al hilo principal.
+/// Runs a process and streams its output (stdout + stderr) to the main thread.
 enum Shell {
     @discardableResult
     static func run(_ executable: URL,
@@ -76,7 +76,7 @@ enum Shell {
             }
             process.terminationHandler = { proc in
                 let status = proc.terminationStatus
-                // Deja un momento para leer lo último que quede en la tubería.
+                // Give the pipe a moment to deliver its last bytes.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     reader.readabilityHandler = nil
                     continuation.resume(returning: status)
@@ -86,7 +86,7 @@ enum Shell {
                 try process.run()
             } catch {
                 reader.readabilityHandler = nil
-                let message = "No se pudo iniciar \(executable.lastPathComponent): \(error.localizedDescription)\n"
+                let message = String(localized: "Could not start \(executable.lastPathComponent): \(error.localizedDescription)") + "\n"
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { onOutput(message) }
                     continuation.resume(returning: -1)
@@ -96,7 +96,7 @@ enum Shell {
     }
 }
 
-/// Acumula texto desde callbacks del hilo principal.
+/// Collects text from main-thread callbacks.
 @MainActor final class OutputBuffer {
     var text = ""
     func append(_ s: String) { text += s }

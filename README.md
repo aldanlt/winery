@@ -1,47 +1,60 @@
-# Barrica
+<p align="center"><img src="docs/icon.png" width="128" alt="Barrica icon"></p>
 
-Interfaz gráfica para macOS que abre programas de Windows con el [Wine](https://www.winehq.org/) oficial de WineHQ. Organiza los programas en **botellas** (Windows aislados) e instala sus requisitos (Visual C++, .NET, DirectX…) con un clic.
+<h1 align="center">Barrica</h1>
 
-*A native macOS GUI for running Windows programs with the official WineHQ Wine build: isolated bottles, one-click requirements via Winetricks. See [English](#english) below.*
+<p align="center">Run Windows programs on your Mac with the official <a href="https://www.winehq.org/">WineHQ</a> Wine, through a native Liquid Glass interface.</p>
 
-## Qué hace
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-- **Botellas:** crea varios Windows aislados, cada uno con su versión (XP a Windows 11). Puedes renombrarlas, cambiar la versión o mandarlas a la Papelera.
-- **Abrir programas:** con el botón **Abrir archivo…**, arrastrando a la ventana o con **Abrir con → Barrica** en el Finder. Admite `.exe`, `.msi`, `.bat` y `.lnk`.
-- **Requisitos:** instala Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, fuentes de Microsoft y cualquier otro componente de [Winetricks](https://github.com/Winetricks/winetricks), y muestra lo que ya está instalado.
-- **Programas:** fija los que uses a menudo y ve los que aparecen en el menú Inicio de la botella al instalarlos.
-- **Herramientas:** configuración de Wine, editor del registro, consola, explorador, administrador de tareas, desinstalar programas, abrir el disco C: y cerrar todos los procesos de una botella.
-- **Registro:** salida de Wine y Winetricks en directo, con modo detallado para diagnosticar problemas.
+---
 
-## Requisitos
+Barrica keeps your Windows programs in **bottles**: isolated Windows environments, each with its own programs and requirements. Add a program folder and Barrica finds its main executable, installs what it needs (Visual C++, .NET, DirectX…) and leaves it ready to open with one click.
 
-- macOS 14 (Sonoma) o posterior.
-- En Mac con Apple Silicon, Rosetta 2 (`softwareupdate --install-rosetta`).
-- **Wine** de WineHQ en `/Applications` (`Wine Stable.app`, `Wine Staging.app` o `Wine Devel.app`).
-- **Winetricks** para la pestaña de requisitos.
+## Features
 
-### Instalar Wine y Winetricks
+- **Bottles:** create as many isolated Windows environments as you like, each with its own Windows version (XP to Windows 11). Rename them, switch their version or move them to the Trash.
+- **Add Folder:** choose or drop a program folder and Barrica will:
+  - find the main executable (it recognises Unity and Unreal layouts and skips uninstallers, crash handlers and setup files);
+  - detect its requirements from the DLLs it imports, the redistributable installers it ships with and its .NET configuration;
+  - install them with Winetricks, from the official sources, without running the installers bundled in the folder;
+  - pin the program so it opens with one click. You can also copy the folder into the bottle.
+- **Open files:** use **Open File…**, drop files on the window or the Dock icon, or pick **Open With → Barrica** in Finder. Works with `.exe`, `.msi`, `.bat` and `.lnk`.
+- **Requirements:** install Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, Microsoft fonts or any other [Winetricks](https://github.com/Winetricks/winetricks) component with one click, and see what is already installed.
+- **Programs:** pinned programs plus the Start Menu shortcuts that installers create in the bottle.
+- **Tools:** Wine configuration, Registry Editor, Command Prompt, File Explorer, Task Manager, Add or Remove Programs, Drive C: in Finder, and force-quit for every process in a bottle.
+- **Log:** live Wine and Winetricks output, with a detailed mode for troubleshooting.
+- **Liquid Glass** design on macOS 26, translucent materials on earlier versions.
+- **English and Spanish**, following your system language.
 
-1. Descarga `wine-stable-…-macos-x64.tar.xz` de las [compilaciones oficiales de WineHQ para macOS](https://github.com/Gcenx/macOS_Wine_builds/releases).
-2. Descomprímelo y mueve `Wine Stable.app` a `/Applications`.
-3. Wine no está notarizado por Apple. Si macOS lo bloquea, quita la cuarentena:
+## Requirements
+
+- macOS 14 (Sonoma) or later. Liquid Glass needs macOS 26.
+- Rosetta 2 on Apple silicon Macs (`softwareupdate --install-rosetta`).
+- **Wine** from WineHQ in `/Applications` (`Wine Stable.app`, `Wine Staging.app` or `Wine Devel.app`).
+- **Winetricks**, for requirements and Add Folder.
+
+### Install Wine and Winetricks
+
+1. Download `wine-stable-…-macos-x64.tar.xz` from the [official WineHQ macOS builds](https://github.com/Gcenx/macOS_Wine_builds/releases).
+2. Extract it and move `Wine Stable.app` to `/Applications`.
+3. Wine is not notarized by Apple. If macOS blocks it, remove the quarantine flag:
    ```bash
    xattr -dr com.apple.quarantine "/Applications/Wine Stable.app"
    ```
-4. Instala Winetricks con [Homebrew](https://brew.sh):
+4. Install Winetricks with [Homebrew](https://brew.sh):
    ```bash
    brew install winetricks
    ```
 
-## Instalar Barrica
+## Install Barrica
 
-Descarga `Barrica.zip` de [Releases](../../releases), descomprímelo y mueve `Barrica.app` a `/Applications`.
+Download `Barrica.zip` from [Releases](../../releases), unzip it and move `Barrica.app` to `/Applications`.
 
-Barrica no está notarizada. La primera vez, haz clic derecho sobre la app → **Abrir**, o ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+Barrica is not notarized. The first time, right-click the app and choose **Open**, or go to **System Settings → Privacy & Security → Open Anyway**.
 
-### Compilar desde el código
+### Build from source
 
-Necesitas Xcode o las Command Line Tools (Swift 5.10 o posterior).
+You need Xcode or the Command Line Tools (Swift 5.10 or later; the Liquid Glass look needs the macOS 26 SDK).
 
 ```bash
 git clone https://github.com/aldanlt/barrica.git
@@ -49,36 +62,32 @@ cd barrica
 ./build.sh
 ```
 
-La app queda en `build/Barrica.app`.
+The app is written to `build/Barrica.app`.
 
-## Cómo se usa
+## How to use it
 
-1. Pulsa **+** y crea una botella (por ejemplo, «Juegos» con Windows 10).
-2. Si el programa necesita algo, instálalo en la pestaña **Requisitos** (lo más habitual es `vcrun2022`).
-3. Pulsa **Abrir archivo…** y elige el instalador o el `.exe`.
-4. Lo que instales aparece en **Programas**. Fija lo que uses a menudo.
+1. Click **+** and create a bottle (for example "Games" with Windows 10).
+2. Click **Add Folder…** (or drop a folder on the window) and choose the program's folder. Check the main file and requirements, then click **Get Ready**.
+3. When it finishes, open the program from **Programs → Pinned**.
 
-Las botellas se guardan en `~/Library/Application Support/Barrica/Bottles`. Cada una es un `WINEPREFIX` normal, así que también puedes usarla con Wine desde la terminal.
+You can also install a program with **Open File…** and its installer; it will show up under **Installed (Start Menu)**.
 
-## Seguridad
+Bottles live in `~/Library/Application Support/Barrica/Bottles`. Each one is a regular `WINEPREFIX`, so you can also use it with Wine from Terminal.
 
-Los programas que abres con Wine se ejecutan con tus permisos y pueden leer y escribir en tu carpeta de usuario. Abre solo programas de fuentes de confianza. Barrica desactiva `winemenubuilder` para que Wine no cree accesos directos ni asociaciones de archivos fuera de la botella.
+To see what Add Folder would detect without opening the interface:
 
-## Licencia
+```bash
+/Applications/Barrica.app/Contents/MacOS/Barrica --analyze "/path/to/folder"
+```
 
-[MIT](LICENSE). Barrica no está afiliada a WineHQ, CodeWeavers, Whisky ni Microsoft.
+## Translations
 
----
+English is the source language. Translations live in `Resources/<language>.lproj/Localizable.strings`. To add a language, copy `Resources/es.lproj`, translate the right-hand side of each line and add the language code to `CFBundleLocalizations` in `Resources/Info.plist`.
 
-## English
+## Security
 
-**Barrica** is a SwiftUI front-end for the official WineHQ macOS build.
+Programs you open with Wine run with your permissions and can read and write your home folder. Only open programs from sources you trust. Barrica turns off `winemenubuilder` so Wine does not create shortcuts or file associations outside the bottle, and it never runs the redistributable installers bundled in a folder.
 
-- Create isolated **bottles** (Wine prefixes) with a chosen Windows version.
-- Open `.exe`, `.msi`, `.bat` and `.lnk` files with a button, by drag and drop, or with Finder's *Open With*.
-- Install common requirements (Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, core fonts, or any Winetricks verb) with one click.
-- Pin programs, list Start Menu shortcuts, launch Wine tools, and watch a live log.
+## License
 
-**Requirements:** macOS 14+, Rosetta 2 on Apple Silicon, `Wine Stable.app` (or Staging/Devel) from the [WineHQ macOS builds](https://github.com/Gcenx/macOS_Wine_builds/releases) in `/Applications`, and `brew install winetricks`.
-
-**Build:** `./build.sh` → `build/Barrica.app`. Licensed under MIT.
+[MIT](LICENSE). Barrica is not affiliated with WineHQ, CodeWeavers, Whisky or Microsoft.

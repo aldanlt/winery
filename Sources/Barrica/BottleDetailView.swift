@@ -2,33 +2,60 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum DetailTab: String, CaseIterable, Identifiable {
+    case programs, requirements, log
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self {
+        case .programs: return "Programs"
+        case .requirements: return "Requirements"
+        case .log: return "Log"
+        }
+    }
+}
+
 struct BottleDetailView: View {
     @EnvironmentObject var store: BottleStore
     let bottleID: String
+    @State private var tab: DetailTab = .programs
     @State private var dropTargeted = false
 
     var body: some View {
         if let b = store.bottle(bottleID) {
-            VStack(alignment: .leading, spacing: 0) {
-                BottleHeader(bottle: b)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 14)
-                Divider()
-                TabView {
-                    ProgramsTab(bottle: b).tabItem { Text("Programas") }
-                    RequirementsTab(bottle: b).tabItem { Text("Requisitos") }
-                    LogTab().tabItem { Text("Registro") }
+            VStack(spacing: 16) {
+                BottleHeader(bottle: b) { store.folderRequest = FolderRequest(bottleID: b.id, url: $0) }
+
+                Picker("Section", selection: $tab) {
+                    ForEach(DetailTab.allCases) { Text($0.title).tag($0) }
                 }
-                .padding(16)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 420)
+
+                Group {
+                    switch tab {
+                    case .programs: ProgramsTab(bottle: b)
+                    case .requirements: RequirementsTab(bottle: b)
+                    case .log: LogTab()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .glassCard(cornerRadius: 22)
             }
+            .padding(20)
             .navigationTitle(b.config.name)
             .overlay {
                 if dropTargeted {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
-                        .background(Color.accentColor.opacity(0.06))
-                        .overlay(Text("Suelta para abrir en «\(b.config.name)»").font(.title3.bold()))
-                        .padding(8)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(Color.barrica, style: StrokeStyle(lineWidth: 3, dash: [10]))
+                        .background(Color.barrica.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(
+                            Text("Drop to open in “\(b.config.name)”")
+                                .font(.title3.bold())
+                                .padding(.horizontal, 22).padding(.vertical, 12)
+                                .glassCard(cornerRadius: 16)
+                        )
+                        .padding(10)
                         .allowsHitTesting(false)
                 }
             }
@@ -36,7 +63,12 @@ struct BottleDetailView: View {
                 for provider in providers {
                     _ = provider.loadObject(ofClass: URL.self) { url, _ in
                         guard let url else { return }
-                        DispatchQueue.main.async { MainActor.assumeIsolated { store.open(url, in: b) } }
+                        DispatchQueue.main.async {
+                            MainActor.assumeIsolated {
+                                if url.hasDirectoryPath { store.folderRequest = FolderRequest(bottleID: b.id, url: url) }
+                                else { store.open(url, in: b) }
+                            }
+                        }
                     }
                 }
                 return true
@@ -48,6 +80,7 @@ struct BottleDetailView: View {
 struct BottleHeader: View {
     @EnvironmentObject var store: BottleStore
     let bottle: Bottle
+    var addFolder: (URL) -> Void
     @State private var editingName = false
     @State private var newName = ""
 
@@ -55,67 +88,96 @@ struct BottleHeader: View {
     private var ready: Bool { bottle.isInitialized && busy == nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(bottle.config.name).font(.largeTitle.bold())
-                Button { newName = bottle.config.name; editingName = true } label: { Image(systemName: "pencil") }
-                    .buttonStyle(.borderless).help("Cambiar nombre")
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "cylinder.split.1x2.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(Color.barrica.gradient)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(bottle.config.name).font(.title.bold())
+                        Button { newName = bottle.config.name; editingName = true } label: { Image(systemName: "pencil") }
+                            .buttonStyle(.borderless).help("Rename")
+                    }
+                    Text(bottle.config.windowsVersion.label).font(.callout).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if let busy {
-                    ProgressView().controlSize(.small)
-                    Text(busy).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(busy).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .glassCard(cornerRadius: 12)
                 } else if !bottle.isInitialized {
-                    Label("Sin inicializar", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    Button("Reparar") { Task { await store.initialize(bottle) } }
+                    Label("Not set up", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Button("Repair") { Task { await store.initialize(bottle) } }.glassButton()
+                } else {
+                    Picker("Windows", selection: Binding(
+                        get: { bottle.config.windowsVersion },
+                        set: { v in Task { await store.setWindowsVersion(bottle, v) } })) {
+                        ForEach(WindowsVersion.allCases) { Text($0.label).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    Button(role: .destructive) { store.killAll(bottle) } label: { Image(systemName: "stop.fill") }
+                        .glassButton()
+                        .help("Force-quit every program in this bottle")
                 }
             }
-            HStack(spacing: 10) {
-                Button {
-                    if let file = chooseFile(startingAt: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first) {
-                        store.open(file, in: bottle)
-                    }
-                } label: { Label("Abrir archivo…", systemImage: "play.fill") }
-                    .buttonStyle(.borderedProminent)
-                    .help("Abre un .exe, .msi, .bat o .lnk en esta botella. También puedes arrastrarlo aquí.")
 
-                Menu {
-                    Button("Configuración de Wine") { store.launch(["winecfg"], in: bottle, title: "winecfg") }
-                    Button("Editor del registro") { store.launch(["regedit"], in: bottle, title: "regedit") }
-                    Button("Consola (cmd)") { store.launch(["wineconsole", "cmd"], in: bottle, title: "cmd") }
-                    Button("Explorador de archivos") { store.launch(["explorer"], in: bottle, title: "explorer") }
-                    Button("Administrador de tareas") { store.launch(["taskmgr"], in: bottle, title: "taskmgr") }
-                    Button("Agregar o quitar programas") { store.launch(["uninstaller"], in: bottle, title: "uninstaller") }
-                } label: { Label("Herramientas", systemImage: "wrench.and.screwdriver") }
-                    .fixedSize()
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button {
+                        if let file = chooseFile(startingAt: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first) {
+                            store.open(file, in: bottle)
+                        }
+                    } label: { Label("Open File…", systemImage: "play.fill") }
+                        .glassButton(prominent: true)
+                        .help("Opens an .exe, .msi, .bat or .lnk in this bottle. You can also drop it here.")
+                        .fixedSize()
 
-                Button { NSWorkspace.shared.open(bottle.driveC) } label: { Label("Disco C:", systemImage: "internaldrive") }
+                    Button {
+                        if let folder = chooseFolder() { addFolder(folder) }
+                    } label: { Label("Add Folder…", systemImage: "folder.badge.plus") }
+                        .glassButton()
+                        .help("Installs the requirements of a program folder and pins its main file.")
+                        .fixedSize()
 
-                Spacer()
+                    Menu {
+                        Button("Wine Configuration") { store.launch(["winecfg"], in: bottle, title: "winecfg") }
+                        Button("Registry Editor") { store.launch(["regedit"], in: bottle, title: "regedit") }
+                        Button("Command Prompt") { store.launch(["wineconsole", "cmd"], in: bottle, title: "cmd") }
+                        Button("File Explorer") { store.launch(["explorer"], in: bottle, title: "explorer") }
+                        Button("Task Manager") { store.launch(["taskmgr"], in: bottle, title: "taskmgr") }
+                        Button("Add or Remove Programs") { store.launch(["uninstaller"], in: bottle, title: "uninstaller") }
+                    } label: { Label("Tools", systemImage: "wrench.and.screwdriver") }
+                        .glassButton()
+                        .fixedSize()
 
-                Picker("Windows", selection: Binding(
-                    get: { bottle.config.windowsVersion },
-                    set: { v in Task { await store.setWindowsVersion(bottle, v) } })) {
-                    ForEach(WindowsVersion.allCases) { Text($0.label).tag($0) }
+                    Button { NSWorkspace.shared.open(bottle.driveC) } label: { Label("Drive C:", systemImage: "internaldrive") }
+                        .glassButton()
+                        .fixedSize()
+
+                    Spacer(minLength: 0)
                 }
-                .fixedSize()
-
-                Button(role: .destructive) { store.killAll(bottle) } label: { Label("Cerrar todo", systemImage: "stop.fill") }
-                    .help("Cierra a la fuerza todos los programas de esta botella")
             }
             .disabled(!ready)
         }
-        .alert("Cambiar nombre", isPresented: $editingName) {
-            TextField("Nombre", text: $newName)
-            Button("Guardar") {
+        .padding(18)
+        .glassCard(cornerRadius: 24)
+        .alert("Rename", isPresented: $editingName) {
+            TextField("Name", text: $newName)
+            Button("Save") {
                 let n = newName.trimmingCharacters(in: .whitespaces)
                 if !n.isEmpty { store.rename(bottle, to: n) }
             }
-            Button("Cancelar", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
 
-// MARK: - Programas
+// MARK: - Programs
 
 struct ProgramsTab: View {
     @EnvironmentObject var store: BottleStore
@@ -126,7 +188,7 @@ struct ProgramsTab: View {
         List {
             Section {
                 if bottle.config.pinned.isEmpty {
-                    Text("Fija los programas que uses a menudo para abrirlos con un clic.")
+                    Text("Pin the programs you use often to open them with one click, or use “Add Folder…”.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(bottle.config.pinned) { p in
@@ -135,18 +197,18 @@ struct ProgramsTab: View {
                         store.open(URL(fileURLWithPath: p.path), in: bottle)
                     }
                     .contextMenu {
-                        Button("Mostrar en el Finder") {
+                        Button("Show in Finder") {
                             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.path)])
                         }
-                        Button("Quitar de fijados", role: .destructive) { store.unpin(p, in: bottle) }
+                        Button("Unpin", role: .destructive) { store.unpin(p, in: bottle) }
                     }
                 }
             } header: {
                 HStack {
-                    Text("Fijados")
+                    Text("Pinned")
                     Spacer()
-                    Button("Fijar programa…") {
-                        if let file = chooseFile(startingAt: bottle.driveC, prompt: "Fijar") {
+                    Button("Pin Program…") {
+                        if let file = chooseFile(startingAt: bottle.driveC, prompt: String(localized: "Pin")) {
                             store.pin(file, in: bottle)
                         }
                     }
@@ -156,7 +218,7 @@ struct ProgramsTab: View {
 
             Section {
                 if shortcuts.isEmpty {
-                    Text("Aquí aparecen los programas que instales en esta botella.").foregroundStyle(.secondary)
+                    Text("Programs you install in this bottle show up here.").foregroundStyle(.secondary)
                 }
                 ForEach(shortcuts, id: \.self) { lnk in
                     ProgramRow(name: lnk.deletingPathExtension().lastPathComponent,
@@ -166,13 +228,14 @@ struct ProgramsTab: View {
                 }
             } header: {
                 HStack {
-                    Text("Instalados (menú Inicio)")
+                    Text("Installed (Start Menu)")
                     Spacer()
                     Button { shortcuts = store.startMenuShortcuts(bottle) } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.borderless).help("Actualizar")
+                        .buttonStyle(.borderless).help("Refresh")
                 }
             }
         }
+        .scrollContentBackground(.hidden)
         .onAppear { shortcuts = store.startMenuShortcuts(bottle) }
         .onChange(of: store.busy[bottle.id]) { _, _ in shortcuts = store.startMenuShortcuts(bottle) }
     }
@@ -185,24 +248,25 @@ struct ProgramRow: View {
     let action: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             Image(systemName: "app.dashed").font(.title2).foregroundStyle(.secondary)
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(name)
-                Text(missing ? "No se encuentra el archivo" : detail)
+                Text(missing ? String(localized: "File not found") : detail)
                     .font(.caption).foregroundStyle(missing ? .red : .secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
             Spacer()
             Button(action: action) { Image(systemName: "play.fill") }
+                .glassButton()
                 .disabled(missing)
-                .help("Abrir")
+                .help("Open")
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
     }
 }
 
-// MARK: - Requisitos
+// MARK: - Requirements
 
 struct RequirementsTab: View {
     @EnvironmentObject var store: BottleStore
@@ -215,18 +279,24 @@ struct RequirementsTab: View {
 
     var body: some View {
         if store.wine?.winetricks == nil {
-            ContentUnavailableView {
-                Label("Falta Winetricks", systemImage: "shippingbox")
-            } description: {
-                Text("Instálalo con Homebrew: brew install winetricks")
-            } actions: {
-                Button("Volver a buscar") { store.redetectWine() }
+            VStack(spacing: 12) {
+                Image(systemName: "shippingbox").font(.system(size: 40, weight: .light)).foregroundStyle(.secondary)
+                Text("Winetricks is missing").font(.title3.bold())
+                Text("Install it with Homebrew: brew install winetricks").foregroundStyle(.secondary)
+                Button("Search Again") { store.redetectWine() }.glassButton()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
                 Section {
-                    Text("Winetricks descarga cada componente de su web oficial (Microsoft, etc.) y lo instala solo en esta botella. Instala solo lo que pida el programa.")
-                        .font(.callout).foregroundStyle(.secondary)
+                    HStack(alignment: .top) {
+                        Text("Winetricks downloads each component from its official source (Microsoft, etc.) and installs it only in this bottle. Install only what the program needs.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        if loading { ProgressView().controlSize(.small) }
+                        Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                            .buttonStyle(.borderless).help("Check what is installed")
+                    }
                 }
                 ForEach(Catalog.groups) { group in
                     Section(group.title) {
@@ -241,35 +311,33 @@ struct RequirementsTab: View {
                                 }
                                 Spacer()
                                 if installed.contains(c.verb) {
-                                    Label("Instalado", systemImage: "checkmark.circle.fill")
-                                        .foregroundStyle(.green).labelStyle(.titleAndIcon)
+                                    Label("Installed", systemImage: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
                                 } else {
-                                    Button("Instalar") { install(c.verb) }.disabled(busy || !bottle.isInitialized)
+                                    Button("Install") { install(c.verb) }
+                                        .glassButton()
+                                        .disabled(busy || !bottle.isInitialized)
                                 }
                             }
                             .padding(.vertical, 2)
                         }
                     }
                 }
-                Section("Otro componente") {
+                Section("Other component") {
                     HStack {
-                        TextField("Nombre en Winetricks (p. ej. vcrun2019, dxvk, mfc140)", text: $customVerb)
+                        TextField("Winetricks name (e.g. vcrun2019, dxvk, mfc140)", text: $customVerb)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit(installCustom)
-                        Button("Instalar", action: installCustom)
+                        Button("Install", action: installCustom)
+                            .glassButton()
                             .disabled(busy || customVerb.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                HStack {
-                    if loading { ProgressView().controlSize(.small) }
-                    Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.borderless).help("Comprobar qué hay instalado")
-                }
-                .padding(8)
+            .scrollContentBackground(.hidden)
+            .task(id: "\(bottle.isInitialized)-\(store.busy[bottle.id] == nil)") {
+                if store.busy[bottle.id] == nil { await refresh() }
             }
-            .task(id: bottle.isInitialized) { await refresh() }
         }
     }
 
@@ -280,16 +348,13 @@ struct RequirementsTab: View {
     }
 
     private func install(_ verb: String) {
-        Task {
-            await store.install(verb, in: bottle)
-            await refresh()
-        }
+        Task { await store.install(verb, in: bottle) }
     }
 
     private func installCustom() {
         let verb = customVerb.trimmingCharacters(in: .whitespaces).lowercased()
         guard verb.range(of: #"^[a-z0-9_\-=.]+$"#, options: .regularExpression) != nil else {
-            store.logLine("✖︎ «\(customVerb)» no parece un nombre de Winetricks válido.")
+            store.logLine("✖︎ " + String(localized: "“\(customVerb)” does not look like a valid Winetricks name."))
             return
         }
         customVerb = ""
@@ -297,38 +362,156 @@ struct RequirementsTab: View {
     }
 }
 
-// MARK: - Registro
+// MARK: - Log
 
 struct LogTab: View {
     @EnvironmentObject var store: BottleStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Toggle("Registro detallado de Wine", isOn: $store.verbose)
-                    .help("Muestra los mensajes internos de Wine. Útil si un programa no arranca.")
+                Toggle("Detailed Wine log", isOn: $store.verbose)
+                    .help("Shows Wine's internal messages. Useful when a program does not start.")
                 Spacer()
-                Button("Copiar") {
+                Button("Copy") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(store.log, forType: .string)
                 }
-                Button("Limpiar") { store.log = "" }
+                .glassButton()
+                Button("Clear") { store.log = "" }.glassButton()
             }
             ScrollViewReader { proxy in
                 ScrollView {
-                    Text(store.log.isEmpty ? "Aquí verás lo que hacen Wine y Winetricks." : store.log)
+                    Text(store.log.isEmpty ? String(localized: "What Wine and Winetricks do shows up here.") : store.log)
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(store.log.isEmpty ? .secondary : .primary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
+                        .padding(10)
                     Color.clear.frame(height: 1).id("end")
                 }
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .onChange(of: store.log) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 .onAppear { proxy.scrollTo("end", anchor: .bottom) }
             }
         }
+        .padding(16)
+    }
+}
+
+// MARK: - Add folder
+
+struct AddFolderView: View {
+    @EnvironmentObject var store: BottleStore
+    @Environment(\.dismiss) private var dismiss
+    let bottle: Bottle
+    let folder: URL
+
+    @State private var analysis: FolderAnalysis?
+    @State private var installed: Set<String> = []
+    @State private var main: URL?
+    @State private var selected: Set<String> = []
+    @State private var copyIntoBottle = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "folder.fill").font(.system(size: 30)).foregroundStyle(Color.barrica.gradient)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add Folder to “\(bottle.config.name)”").font(.title2.bold())
+                    Text(folder.path).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+
+            if let analysis {
+                Form {
+                    Section("Main file") {
+                        if analysis.candidates.isEmpty {
+                            Text("No Windows executable was found in this folder.").foregroundStyle(.secondary)
+                        } else {
+                            Picker("Opens with", selection: $main) {
+                                ForEach(analysis.candidates, id: \.self) { Text(analysis.relativePath($0)).tag(Optional($0)) }
+                                Text("None").tag(URL?.none)
+                            }
+                        }
+                    }
+                    Section {
+                        if analysis.requirements.isEmpty {
+                            Text("No requirements were detected.").foregroundStyle(.secondary)
+                        }
+                        ForEach(analysis.requirements) { r in
+                            Toggle(isOn: Binding(
+                                get: { installed.contains(r.verb) || selected.contains(r.verb) },
+                                set: { if $0 { selected.insert(r.verb) } else { selected.remove(r.verb) } })) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(r.name)
+                                        Text(r.verb).font(.caption.monospaced()).foregroundStyle(.tertiary)
+                                        if installed.contains(r.verb) {
+                                            Text("Already installed").font(.caption).foregroundStyle(.green)
+                                        }
+                                    }
+                                    Text(r.reasons.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }
+                            .disabled(installed.contains(r.verb))
+                        }
+                    } header: {
+                        Text("Requirements")
+                    } footer: {
+                        Text("Barrica does not run the installers bundled in the folder: it installs the official versions with Winetricks.")
+                    }
+                    Section {
+                        Toggle("Copy the folder into the bottle (C:\\Games)", isOn: $copyIntoBottle)
+                    } footer: {
+                        Text("Leave it off to use the folder where it is.")
+                    }
+                }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+            } else {
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text("Analyzing the folder…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .glassButton()
+                Button("Get Ready") { prepare() }
+                    .keyboardShortcut(.defaultAction)
+                    .glassButton(prominent: true)
+                    .disabled(analysis == nil || !bottle.isInitialized || store.busy[bottle.id] != nil)
+            }
+        }
+        .padding(22)
+        .frame(width: 600, height: 600)
+        .task {
+            let target = folder
+            let result = await Task.detached { FolderAnalyzer.analyze(target) }.value
+            main = result.main
+            selected = Set(result.requirements.map(\.verb))
+            analysis = result
+            // Winetricks takes a few seconds to answer; show the analysis first.
+            installed = await store.installedComponents(bottle)
+            selected.subtract(installed)
+        }
+    }
+
+    private func prepare() {
+        guard let analysis else { return }
+        let verbs = analysis.requirements.map(\.verb).filter { selected.contains($0) && !installed.contains($0) }
+        let chosenMain = main
+        let copy = copyIntoBottle
+        Task {
+            await store.prepareFolder(folder, main: chosenMain, verbs: verbs, copyIntoBottle: copy, in: bottle)
+        }
+        dismiss()
     }
 }

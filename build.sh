@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Compila Barrica y la empaqueta en build/Barrica.app
+# Builds Barrica and packages it as build/Barrica.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,8 +10,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Barrica "$APP/Contents/MacOS/Barrica"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/"
 
-# Icono
+# Icon (generated once from scripts/make-icon.swift)
 if [[ ! -f Resources/AppIcon.icns ]]; then
   TMP=$(mktemp -d)
   swift scripts/make-icon.swift "$TMP/icon.png"
@@ -26,4 +27,4 @@ fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 codesign --force --sign - "$APP"
-echo "Listo: $APP"
+echo "Done: $APP"

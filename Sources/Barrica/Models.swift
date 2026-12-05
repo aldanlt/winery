@@ -15,6 +15,13 @@ enum WindowsVersion: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// A folder waiting to be added to a bottle with "Add Folder".
+struct FolderRequest: Identifiable {
+    let id = UUID()
+    let bottleID: String
+    let url: URL
+}
+
 struct PinnedProgram: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
@@ -28,8 +35,8 @@ struct BottleConfig: Codable, Hashable {
     var created = Date()
 }
 
-/// Una botella es una carpeta que hace de WINEPREFIX (un "Windows" aislado),
-/// con un barrica.json dentro para el nombre y los programas fijados.
+/// A bottle is a folder used as a WINEPREFIX (an isolated "Windows"),
+/// with a barrica.json inside holding its name and pinned programs.
 struct Bottle: Identifiable, Hashable {
     let url: URL
     var config: BottleConfig
@@ -59,7 +66,7 @@ struct Bottle: Identifiable, Hashable {
     }
 }
 
-/// Requisitos habituales, instalables con Winetricks (descarga los instaladores oficiales).
+/// Common requirements, installed with Winetricks (it downloads the official installers).
 struct Component: Identifiable, Hashable {
     let verb: String
     let name: String
@@ -76,27 +83,27 @@ struct ComponentGroup: Identifiable {
 enum Catalog {
     static let groups: [ComponentGroup] = [
         ComponentGroup(title: "Visual C++", items: [
-            Component(verb: "vcrun2022", name: "Visual C++ 2015–2022", detail: "La que piden casi todos los programas y juegos actuales."),
-            Component(verb: "vcrun2013", name: "Visual C++ 2013", detail: "Programas de 2013–2015."),
-            Component(verb: "vcrun2010", name: "Visual C++ 2010", detail: "Programas de 2010–2013."),
-            Component(verb: "vcrun2008", name: "Visual C++ 2008", detail: "Programas antiguos."),
+            Component(verb: "vcrun2022", name: "Visual C++ 2015–2022", detail: String(localized: "Needed by almost every modern program and game.")),
+            Component(verb: "vcrun2013", name: "Visual C++ 2013", detail: String(localized: "Programs from 2013–2015.")),
+            Component(verb: "vcrun2010", name: "Visual C++ 2010", detail: String(localized: "Programs from 2010–2013.")),
+            Component(verb: "vcrun2008", name: "Visual C++ 2008", detail: String(localized: "Older programs.")),
         ]),
         ComponentGroup(title: ".NET", items: [
-            Component(verb: "dotnet48", name: ".NET Framework 4.8", detail: "Programas .NET clásicos. Tarda bastante en instalarse."),
-            Component(verb: "dotnet40", name: ".NET Framework 4.0", detail: "Programas .NET antiguos y XNA."),
-            Component(verb: "dotnetdesktop8", name: ".NET 8 Desktop Runtime", detail: "Programas .NET modernos (WPF / WinForms)."),
+            Component(verb: "dotnet48", name: ".NET Framework 4.8", detail: String(localized: "Classic .NET programs. Takes a while to install.")),
+            Component(verb: "dotnet40", name: ".NET Framework 4.0", detail: String(localized: "Older .NET programs and XNA.")),
+            Component(verb: "dotnetdesktop8", name: ".NET 8 Desktop Runtime", detail: String(localized: "Modern .NET programs (WPF / WinForms).")),
         ]),
-        ComponentGroup(title: "Gráficos y audio", items: [
-            Component(verb: "d3dx9", name: "DirectX 9 (d3dx9)", detail: "Bibliotecas de DirectX 9 que piden muchos juegos."),
-            Component(verb: "d3dcompiler_47", name: "Compilador de shaders D3D", detail: "Para juegos y programas que compilan shaders."),
-            Component(verb: "xact", name: "XACT", detail: "Audio de DirectX para juegos antiguos."),
-            Component(verb: "openal", name: "OpenAL", detail: "Audio 3D."),
-            Component(verb: "xna40", name: "XNA Framework 4.0", detail: "Juegos indie hechos con XNA."),
-            Component(verb: "physx", name: "PhysX", detail: "Física de NVIDIA para algunos juegos."),
+        ComponentGroup(title: String(localized: "Graphics and audio"), items: [
+            Component(verb: "d3dx9", name: "DirectX 9 (d3dx9)", detail: String(localized: "DirectX 9 libraries many games ask for.")),
+            Component(verb: "d3dcompiler_47", name: String(localized: "D3D shader compiler"), detail: String(localized: "For games and programs that compile shaders.")),
+            Component(verb: "xact", name: "XACT", detail: String(localized: "DirectX audio for older games.")),
+            Component(verb: "openal", name: "OpenAL", detail: String(localized: "3D audio.")),
+            Component(verb: "xna40", name: "XNA Framework 4.0", detail: String(localized: "Indie games made with XNA.")),
+            Component(verb: "physx", name: "PhysX", detail: String(localized: "NVIDIA physics used by some games.")),
         ]),
-        ComponentGroup(title: "Otros", items: [
-            Component(verb: "corefonts", name: "Fuentes de Microsoft", detail: "Arial, Times New Roman, Verdana…"),
-            Component(verb: "gdiplus", name: "GDI+", detail: "Gráficos 2D para programas antiguos."),
+        ComponentGroup(title: String(localized: "Other"), items: [
+            Component(verb: "corefonts", name: String(localized: "Microsoft fonts"), detail: "Arial, Times New Roman, Verdana…"),
+            Component(verb: "gdiplus", name: "GDI+", detail: String(localized: "2D graphics for older programs.")),
         ]),
     ]
 }

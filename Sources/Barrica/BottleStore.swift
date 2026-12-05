@@ -7,10 +7,12 @@ final class BottleStore: ObservableObject {
 
     @Published var bottles: [Bottle] = []
     @Published var log = ""
-    /// Botella → qué está haciendo (para mostrar progreso).
+    /// Bottle id → what it is doing right now (shown as progress).
     @Published var busy: [String: String] = [:]
-    /// Archivos abiertos desde el Finder que esperan a que elijas botella.
+    /// Files opened from Finder, waiting for the user to pick a bottle.
     @Published var pendingOpen: [URL] = []
+    /// Folder shown in the "Add Folder" sheet.
+    @Published var folderRequest: FolderRequest?
     @Published var wine: WineEnvironment? = WineEnvironment.detect()
     @Published var verbose = UserDefaults.standard.bool(forKey: "verbose") {
         didSet { UserDefaults.standard.set(verbose, forKey: "verbose") }
@@ -33,7 +35,24 @@ final class BottleStore: ObservableObject {
 
     func redetectWine() { wine = WineEnvironment.detect() }
 
-    // MARK: - Registro
+    /// Files and folders opened from Finder or dropped on the Dock icon.
+    /// With a single bottle there is nothing to ask: use it directly.
+    func handleOpened(_ urls: [URL]) {
+        guard bottles.count == 1, let b = bottles.first else {
+            pendingOpen.append(contentsOf: urls)
+            return
+        }
+        route(urls, to: b)
+    }
+
+    func route(_ urls: [URL], to b: Bottle) {
+        for url in urls where !url.hasDirectoryPath { open(url, in: b) }
+        if let folder = urls.first(where: \.hasDirectoryPath) {
+            folderRequest = FolderRequest(bottleID: b.id, url: folder)
+        }
+    }
+
+    // MARK: - Log
 
     func appendLog(_ text: String) {
         log += text
@@ -45,17 +64,21 @@ final class BottleStore: ObservableObject {
         appendLog(line + "\n")
     }
 
+    private func start(_ b: Bottle, _ message: String) { logLine("▶︎ [\(b.config.name)] \(message)") }
+    private func done(_ b: Bottle, _ message: String) { logLine("■ [\(b.config.name)] \(message)") }
+    private func fail(_ b: Bottle, _ message: String) { logLine("✖︎ [\(b.config.name)] \(message)") }
+
     private func env(_ b: Bottle, extraOverrides: String? = nil) -> [String: String] {
         wine?.environment(prefix: b.url, verbose: verbose, extraOverrides: extraOverrides) ?? [:]
     }
 
-    // MARK: - Botellas
+    // MARK: - Bottles
 
-    /// Crea la carpeta al momento (para que aparezca en la lista) e inicializa Wine en segundo plano.
+    /// Creates the folder right away (so it shows in the list) and sets up Wine in the background.
     @discardableResult
     func create(name: String, version: WindowsVersion) -> Bottle {
         let slug = name.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(24)
-        let dir = root.appendingPathComponent("\(slug.isEmpty ? "botella" : String(slug))-\(UUID().uuidString.prefix(6))",
+        let dir = root.appendingPathComponent("\(slug.isEmpty ? "bottle" : String(slug))-\(UUID().uuidString.prefix(6))",
                                               isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let bottle = Bottle(url: dir, config: BottleConfig(name: name, windowsVersion: version))
@@ -67,18 +90,20 @@ final class BottleStore: ObservableObject {
 
     func initialize(_ b: Bottle) async {
         guard let wine else { return }
-        busy[b.id] = "Creando la botella…"
-        logLine("▶︎ [\(b.config.name)] Creando botella (\(b.config.windowsVersion.label))…")
-        // mscoree/mshtml vacíos: no abre los diálogos de Mono y Gecko al crearla.
+        busy[b.id] = String(localized: "Creating the bottle…")
+        start(b, String(localized: "Creating bottle (\(b.config.windowsVersion.label))…"))
+        // Empty mscoree/mshtml: skip the Mono and Gecko install dialogs during setup.
         let code = await Shell.run(wine.wine, ["wineboot", "--init"],
                                    environment: env(b, extraOverrides: "mscoree,mshtml="), onOutput: appendLog)
         await Shell.run(wine.wine, ["winecfg", "-v", b.config.windowsVersion.rawValue],
                         environment: env(b), onOutput: appendLog)
         await Shell.run(wine.wineserver, ["-w"], environment: env(b), onOutput: appendLog)
         busy[b.id] = nil
-        logLine(code == 0 && b.isInitialized
-                ? "■ [\(b.config.name)] Botella lista."
-                : "✖︎ [\(b.config.name)] La botella no se creó bien (código \(code)).")
+        if code == 0 && b.isInitialized {
+            done(b, String(localized: "Bottle ready."))
+        } else {
+            fail(b, String(localized: "The bottle was not set up correctly (code \(Int(code)))."))
+        }
         objectWillChange.send()
     }
 
@@ -88,9 +113,9 @@ final class BottleStore: ObservableObject {
         }
         do {
             try FileManager.default.trashItem(at: b.url, resultingItemURL: nil)
-            logLine("■ [\(b.config.name)] Botella enviada a la Papelera.")
+            done(b, String(localized: "Bottle moved to the Trash."))
         } catch {
-            logLine("✖︎ [\(b.config.name)] No se pudo eliminar: \(error.localizedDescription)")
+            fail(b, String(localized: "Could not delete it: \(error.localizedDescription)"))
         }
         reload()
     }
@@ -101,25 +126,25 @@ final class BottleStore: ObservableObject {
     }
 
     func rename(_ b: Bottle, to name: String) {
-        var copy = b
+        var copy = bottle(b.id) ?? b
         copy.config.name = name
         update(copy)
     }
 
     func setWindowsVersion(_ b: Bottle, _ version: WindowsVersion) async {
         guard let wine else { return }
-        var copy = b
+        var copy = bottle(b.id) ?? b
         copy.config.windowsVersion = version
         update(copy)
-        busy[b.id] = "Cambiando a \(version.label)…"
+        busy[b.id] = String(localized: "Switching to \(version.label)…")
         await Shell.run(wine.wine, ["winecfg", "-v", version.rawValue], environment: env(b), onOutput: appendLog)
         busy[b.id] = nil
-        logLine("■ [\(b.config.name)] Versión de Windows: \(version.label).")
+        done(b, String(localized: "Windows version: \(version.label)."))
     }
 
-    // MARK: - Programas
+    // MARK: - Programs
 
-    /// Abre un archivo de Windows en la botella según su tipo.
+    /// Opens a Windows file in the bottle according to its type.
     func open(_ file: URL, in b: Bottle) {
         let args: [String]
         switch file.pathExtension.lowercased() {
@@ -131,15 +156,15 @@ final class BottleStore: ObservableObject {
         launch(args, in: b, directory: file.deletingLastPathComponent(), title: file.lastPathComponent)
     }
 
-    /// Lanza algo en la botella sin bloquear la interfaz.
+    /// Launches something in the bottle without blocking the UI.
     func launch(_ args: [String], in b: Bottle, directory: URL? = nil, title: String) {
         guard let wine else { return }
-        logLine("▶︎ [\(b.config.name)] \(title)")
+        start(b, title)
         let environment = env(b)
         Task {
             let code = await Shell.run(wine.wine, args, environment: environment, directory: directory,
                                        onOutput: appendLog)
-            logLine("■ [\(b.config.name)] \(title) se cerró (código \(code)).")
+            done(b, String(localized: "\(title) closed (code \(Int(code)))."))
         }
     }
 
@@ -148,24 +173,78 @@ final class BottleStore: ObservableObject {
         let environment = env(b)
         Task {
             await Shell.run(wine.wineserver, ["-k"], environment: environment, onOutput: appendLog)
-            logLine("■ [\(b.config.name)] Se cerraron todos los programas de la botella.")
+            done(b, String(localized: "Closed every program in the bottle."))
         }
     }
 
-    func pin(_ file: URL, in b: Bottle) {
-        var copy = b
+    func pin(_ file: URL, in b: Bottle, name: String? = nil) {
+        var copy = bottle(b.id) ?? b
         guard !copy.config.pinned.contains(where: { $0.path == file.path }) else { return }
-        copy.config.pinned.append(PinnedProgram(name: file.deletingPathExtension().lastPathComponent, path: file.path))
+        copy.config.pinned.append(PinnedProgram(name: name ?? file.deletingPathExtension().lastPathComponent, path: file.path))
         update(copy)
     }
 
     func unpin(_ p: PinnedProgram, in b: Bottle) {
-        var copy = b
+        var copy = bottle(b.id) ?? b
         copy.config.pinned.removeAll { $0.id == p.id }
         update(copy)
     }
 
-    /// Accesos directos (.lnk) que los instaladores dejan en el menú Inicio de la botella.
+    // MARK: - Add folder
+
+    /// Gets a program folder ready: optionally copies it into the bottle,
+    /// installs its requirements with Winetricks and pins the main executable.
+    func prepareFolder(_ folder: URL, main: URL?, verbs: [String], copyIntoBottle: Bool, in b: Bottle) async {
+        let title = folder.lastPathComponent
+        start(b, String(localized: "Preparing “\(title)”…"))
+        var main = main
+
+        if copyIntoBottle {
+            busy[b.id] = String(localized: "Copying “\(title)”…")
+            let games = b.driveC.appendingPathComponent("Games", isDirectory: true)
+            var dest = games.appendingPathComponent(title, isDirectory: true)
+            var n = 2
+            while FileManager.default.fileExists(atPath: dest.path) {
+                dest = games.appendingPathComponent("\(title) \(n)", isDirectory: true)
+                n += 1
+            }
+            let target = dest
+            do {
+                try await Task.detached {
+                    try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: folder, to: target)
+                }.value
+            } catch {
+                busy[b.id] = nil
+                fail(b, String(localized: "Could not copy “\(title)”: \(error.localizedDescription)"))
+                return
+            }
+            if let m = main {
+                let base = folder.standardizedFileURL.path
+                main = target.appendingPathComponent(String(m.standardizedFileURL.path.dropFirst(base.count + 1)))
+            }
+            done(b, String(localized: "Copied to C:\\Games\\\(target.lastPathComponent)"))
+        }
+
+        var failed: [String] = []
+        for (i, verb) in verbs.enumerated() {
+            busy[b.id] = String(localized: "Installing \(verb) (\(i + 1) of \(verbs.count))…")
+            if !(await install(verb, in: b, keepBusy: true)) { failed.append(verb) }
+        }
+        busy[b.id] = nil
+
+        if let main {
+            pin(main, in: b, name: title)
+            done(b, String(localized: "“\(title)” is ready in Programs → Pinned (\(main.lastPathComponent))."))
+        } else {
+            done(b, String(localized: "No main file was chosen: open it with “Open File…”."))
+        }
+        if !failed.isEmpty {
+            fail(b, String(localized: "Could not install: \(failed.joined(separator: ", ")). Check the log."))
+        }
+    }
+
+    /// Start Menu shortcuts (.lnk) that installers leave in the bottle.
     func startMenuShortcuts(_ b: Bottle) -> [URL] {
         let fm = FileManager.default
         var roots = [b.driveC.appendingPathComponent("ProgramData/Microsoft/Windows/Start Menu/Programs")]
@@ -185,7 +264,7 @@ final class BottleStore: ObservableObject {
         return found.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
-    // MARK: - Requisitos (Winetricks)
+    // MARK: - Requirements (Winetricks)
 
     func installedComponents(_ b: Bottle) async -> Set<String> {
         guard let wine, let tricks = wine.winetricks, b.isInitialized else { return [] }
@@ -198,15 +277,18 @@ final class BottleStore: ObservableObject {
     }
 
     @discardableResult
-    func install(_ verb: String, in b: Bottle) async -> Bool {
+    func install(_ verb: String, in b: Bottle, keepBusy: Bool = false) async -> Bool {
         guard let wine, let tricks = wine.winetricks else { return false }
-        busy[b.id] = "Instalando \(verb)…"
-        logLine("▶︎ [\(b.config.name)] winetricks \(verb)")
+        if !keepBusy { busy[b.id] = String(localized: "Installing \(verb)…") }
+        start(b, "winetricks \(verb)")
         let code = await Shell.run(tricks, ["-q", verb], environment: env(b), onOutput: appendLog)
         await Shell.run(wine.wineserver, ["-w"], environment: env(b), onOutput: appendLog)
-        busy[b.id] = nil
-        logLine(code == 0 ? "■ [\(b.config.name)] \(verb) instalado."
-                          : "✖︎ [\(b.config.name)] \(verb) falló (código \(code)). Mira el registro.")
+        if !keepBusy { busy[b.id] = nil }
+        if code == 0 {
+            done(b, String(localized: "\(verb) installed."))
+        } else {
+            fail(b, String(localized: "\(verb) failed (code \(Int(code))). Check the log."))
+        }
         return code == 0
     }
 }

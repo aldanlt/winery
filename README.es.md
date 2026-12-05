@@ -1,0 +1,93 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="Icono de Barrica"></p>
+
+<h1 align="center">Barrica</h1>
+
+<p align="center">Abre programas de Windows en tu Mac con el Wine oficial de <a href="https://www.winehq.org/">WineHQ</a>, desde una interfaz nativa con estilo Liquid Glass.</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Español</b></p>
+
+---
+
+Barrica guarda tus programas de Windows en **botellas**: Windows aislados, cada uno con sus programas y requisitos. Añade la carpeta de un programa y Barrica encuentra su ejecutable principal, instala lo que necesita (Visual C++, .NET, DirectX…) y lo deja listo para abrir con un clic.
+
+## Qué hace
+
+- **Botellas:** crea todos los Windows aislados que quieras, cada uno con su versión (de XP a Windows 11). Puedes renombrarlas, cambiar la versión o mandarlas a la Papelera.
+- **Añadir carpeta:** elige o arrastra la carpeta de un programa y Barrica:
+  - encuentra el ejecutable principal (reconoce juegos de Unity y Unreal y descarta desinstaladores, crash handlers e instaladores);
+  - detecta sus requisitos por las DLL que importa, los instaladores de requisitos que trae y su configuración de .NET;
+  - los instala con Winetricks desde sus fuentes oficiales, sin ejecutar los instaladores que vienen en la carpeta;
+  - fija el programa para abrirlo con un clic. También puedes copiar la carpeta dentro de la botella.
+- **Abrir archivos:** con **Abrir archivo…**, arrastrándolos a la ventana o al icono del Dock, o con **Abrir con → Barrica** en el Finder. Admite `.exe`, `.msi`, `.bat` y `.lnk`.
+- **Requisitos:** instala Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, fuentes de Microsoft o cualquier otro componente de [Winetricks](https://github.com/Winetricks/winetricks) con un clic, y muestra lo que ya está instalado.
+- **Programas:** los fijados y los accesos del menú Inicio que crean los instaladores en la botella.
+- **Herramientas:** configuración de Wine, editor del registro, consola, explorador, administrador de tareas, desinstalar programas, disco C: en el Finder y cerrar a la fuerza todos los procesos de una botella.
+- **Registro:** salida de Wine y Winetricks en directo, con modo detallado para diagnosticar problemas.
+- Diseño **Liquid Glass** en macOS 26, y materiales translúcidos en versiones anteriores.
+- **En inglés y en español**, según el idioma del sistema.
+
+## Requisitos
+
+- macOS 14 (Sonoma) o posterior. El estilo Liquid Glass necesita macOS 26.
+- En Mac con Apple Silicon, Rosetta 2 (`softwareupdate --install-rosetta`).
+- **Wine** de WineHQ en `/Applications` (`Wine Stable.app`, `Wine Staging.app` o `Wine Devel.app`).
+- **Winetricks**, para los requisitos y Añadir carpeta.
+
+### Instalar Wine y Winetricks
+
+1. Descarga `wine-stable-…-macos-x64.tar.xz` de las [compilaciones oficiales de WineHQ para macOS](https://github.com/Gcenx/macOS_Wine_builds/releases).
+2. Descomprímelo y mueve `Wine Stable.app` a `/Applications`.
+3. Wine no está notarizado por Apple. Si macOS lo bloquea, quita la cuarentena:
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Wine Stable.app"
+   ```
+4. Instala Winetricks con [Homebrew](https://brew.sh):
+   ```bash
+   brew install winetricks
+   ```
+
+## Instalar Barrica
+
+Descarga `Barrica.zip` de [Releases](../../releases), descomprímelo y mueve `Barrica.app` a `/Applications`.
+
+Barrica no está notarizada. La primera vez, haz clic derecho sobre la app → **Abrir**, o ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+
+### Compilar desde el código
+
+Necesitas Xcode o las Command Line Tools (Swift 5.10 o posterior; el estilo Liquid Glass necesita el SDK de macOS 26).
+
+```bash
+git clone https://github.com/aldanlt/barrica.git
+cd barrica
+./build.sh
+```
+
+La app queda en `build/Barrica.app`.
+
+## Cómo se usa
+
+1. Pulsa **+** y crea una botella (por ejemplo, «Juegos» con Windows 10).
+2. Pulsa **Añadir carpeta…** (o arrastra una carpeta a la ventana) y elige la carpeta del programa. Revisa el archivo principal y los requisitos, y pulsa **Dejar listo**.
+3. Cuando termine, abre el programa desde **Programas → Fijados**.
+
+También puedes instalar un programa con **Abrir archivo…** y su instalador; aparecerá en **Instalados (menú Inicio)**.
+
+Las botellas se guardan en `~/Library/Application Support/Barrica/Bottles`. Cada una es un `WINEPREFIX` normal, así que también puedes usarla con Wine desde la terminal.
+
+Para ver qué detectaría Añadir carpeta sin abrir la interfaz:
+
+```bash
+/Applications/Barrica.app/Contents/MacOS/Barrica --analyze "/ruta/a/la/carpeta"
+```
+
+## Traducciones
+
+El idioma original es el inglés. Las traducciones están en `Resources/<idioma>.lproj/Localizable.strings`. Para añadir un idioma, copia `Resources/es.lproj`, traduce la parte derecha de cada línea y añade el código del idioma a `CFBundleLocalizations` en `Resources/Info.plist`.
+
+## Seguridad
+
+Los programas que abres con Wine se ejecutan con tus permisos y pueden leer y escribir en tu carpeta de usuario. Abre solo programas de fuentes de confianza. Barrica desactiva `winemenubuilder` para que Wine no cree accesos directos ni asociaciones de archivos fuera de la botella, y nunca ejecuta los instaladores de requisitos que trae una carpeta.
+
+## Licencia
+
+[MIT](LICENSE). Barrica no está afiliada a WineHQ, CodeWeavers, Whisky ni Microsoft.
