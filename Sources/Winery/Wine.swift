@@ -55,7 +55,7 @@ enum Shell {
                     _ arguments: [String],
                     environment: [String: String],
                     directory: URL? = nil,
-                    onStart: ((Process) -> Void)? = nil,
+                    onStart: (@MainActor (Process) -> Void)? = nil,
                     onOutput: @escaping @MainActor (String) -> Void) async -> Int32 {
         await withCheckedContinuation { continuation in
             let process = Process()
@@ -85,7 +85,8 @@ enum Shell {
             }
             do {
                 try process.run()
-                onStart?(process)
+                // This closure can run on any thread: hand the process to the main actor like the output.
+                if let onStart { DispatchQueue.main.async { MainActor.assumeIsolated { onStart(process) } } }
             } catch {
                 reader.readabilityHandler = nil
                 let message = String(localized: "Could not start \(executable.lastPathComponent): \(error.localizedDescription)") + "\n"

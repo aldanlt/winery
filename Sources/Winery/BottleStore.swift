@@ -332,7 +332,7 @@ final class BottleStore: ObservableObject {
             }
         }
         let code = await Shell.run(tricks, ["-q", verb], environment: env(b),
-                                   onStart: { process in MainActor.assumeIsolated { self.running[b.id] = process } },
+                                   onStart: { process in self.running[b.id] = process },
                                    onOutput: appendLog)
         watchdog?.cancel()
         running[b.id] = nil
