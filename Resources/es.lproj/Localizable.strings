@@ -10,6 +10,7 @@
 "%@ is a .NET Framework 4 program" = "%@ es un programa .NET Framework 4";
 "%@ uses %@" = "%@ usa %@";
 "%@ uses XNA" = "%@ usa XNA";
+"%@ · DirectX 11 via Vulkan" = "%@ · DirectX 11 por Vulkan";
 "%@: the folder's installer cannot be used directly; Winetricks will download it." = "%@: el instalador de la carpeta no se puede usar directamente; Winetricks lo descargará.";
 "%@: the folder's installer failed; Winetricks will install it." = "%@: el instalador de la carpeta falló; lo instalará Winetricks.";
 "%@: using %@ from the folder (identical to Microsoft's, no download)." = "%@: se usa %@ de la carpeta (idéntico al de Microsoft, sin descargar).";
@@ -23,6 +24,9 @@
 "Already installed" = "Ya instalado";
 "Also a Mac app" = "También es una app de Mac";
 "Analyzing the folder…" = "Analizando la carpeta…";
+"Another app in this bottle has this name: it will be saved as “%@”." = "Otra app de esta botella ya tiene este nombre: se guardará como «%@».";
+"Another app in this bottle is called “%@”. Choose a different name." = "Otra app de esta botella se llama «%@». Elige otro nombre.";
+"App name" = "Nombre de la app";
 "Apps" = "Apps";
 "Bottle" = "Botella";
 "Bottle moved to the Trash." = "Botella enviada a la Papelera.";
@@ -40,6 +44,7 @@
 "Copies identical to Microsoft's are installed without downloading anything; Visual C++, DirectX and OpenAL ones are installed directly. Anything else is downloaded with Winetricks." = "Las copias idénticas a las de Microsoft se instalan sin descargar nada; las de Visual C++, DirectX y OpenAL se instalan directamente. El resto se descarga con Winetricks.";
 "Copy" = "Copiar";
 "Copying “%@”…" = "Copiando «%@»…";
+"Could not change DirectX 11 via Vulkan." = "No se pudo cambiar DirectX 11 por Vulkan.";
 "Could not copy “%@”: %@" = "No se pudo copiar «%@»: %@";
 "Could not delete it: %@" = "No se pudo eliminar: %@";
 "Could not install: %@. Check the log." = "No se pudieron instalar: %@. Mira el registro.";
@@ -53,6 +58,9 @@
 "Delete the bottle “%@”?" = "¿Eliminar la botella «%@»?";
 "Delete…" = "Eliminar…";
 "Detailed Wine log" = "Registro detallado de Wine";
+"DirectX 11 via Vulkan (DXVK)" = "DirectX 11 por Vulkan (DXVK)";
+"DirectX 11 via Vulkan is off." = "DirectX 11 por Vulkan desactivado.";
+"DirectX 11 via Vulkan is on." = "DirectX 11 por Vulkan activado.";
 "DirectX 9 libraries many games ask for." = "Bibliotecas de DirectX 9 que piden muchos juegos.";
 "DirectX audio for older games." = "Audio de DirectX para juegos antiguos.";
 "Drive C:" = "Disco C:";
@@ -78,6 +86,7 @@
 "Installing %@…" = "Instalando %@…";
 "Installs the requirements of a program folder and pins its main file." = "Instala los requisitos de la carpeta de un programa y fija su archivo principal.";
 "It is stored in ~/Library/Application Support/Winery/Bottles. The first setup takes a few seconds." = "Se guarda en ~/Library/Application Support/Winery/Bottles. La primera vez tarda unos segundos.";
+"Its Mac app is renamed too." = "Su app de Mac también cambia de nombre.";
 "Log" = "Registro";
 "Main file" = "Archivo principal";
 "Make Mac App" = "Crear app de Mac";
@@ -88,6 +97,7 @@
 "NVIDIA physics used by some games." = "Física de NVIDIA que usan algunos juegos.";
 "Name" = "Nombre";
 "Needed by almost every modern program and game." = "La que piden casi todos los programas y juegos actuales.";
+"Needed by most recent games. Uses Metal through MoltenVK." = "Lo necesitan la mayoría de juegos recientes. Usa Metal mediante MoltenVK.";
 "New Bottle" = "Nueva botella";
 "No Windows executable was found in this folder." = "No se ha encontrado ningún ejecutable de Windows en esta carpeta.";
 "No bottle selected" = "Ninguna botella seleccionada";
@@ -95,6 +105,7 @@
 "No requirements were detected." = "No se ha detectado ningún requisito.";
 "None" = "Ninguno";
 "Not set up" = "Sin inicializar";
+"OK" = "OK";
 "Older .NET programs and XNA." = "Programas .NET antiguos y XNA.";
 "Older programs." = "Programas antiguos.";
 "Only its installer is included. Most programs do not need it, and it takes a long time to install." = "Solo viene su instalador. La mayoría de programas no lo necesitan y tarda mucho en instalarse.";
@@ -108,6 +119,7 @@
 "Pin" = "Fijar";
 "Pin Program…" = "Fijar programa…";
 "Preparing “%@”…" = "Preparando «%@»…";
+"Program" = "Programa";
 "Programs" = "Programas";
 "Programs from 2010–2013." = "Programas de 2010–2013.";
 "Programs from 2013–2015." = "Programas de 2013–2015.";
@@ -117,6 +129,7 @@
 "Registry Editor" = "Editor del registro";
 "Remove Mac App" = "Quitar app de Mac";
 "Rename" = "Cambiar nombre";
+"Rename…" = "Renombrar…";
 "Repair" = "Reparar";
 "Requirements" = "Requisitos";
 "Requirements are downloaded and installed with Winetricks." = "Los requisitos se descargan e instalan con Winetricks.";
@@ -131,9 +144,13 @@
 "Stop the install" = "Detener la instalación";
 "Switching to %@…" = "Cambiando a %@…";
 "Task Manager" = "Administrador de tareas";
+"That name is already used" = "Ese nombre ya está en uso";
 "The bottle was not set up correctly (code %lld)." = "La botella no se creó bien (código %lld).";
 "The program shows up in the bottle's Programs, ready to open with one click." = "El programa aparece en Programas de la botella, listo para abrir con un clic.";
+"This program is already in the bottle as “%@”: Winery reuses it and only installs what is missing." = "Este programa ya está en la botella como «%@»: Winery lo reutiliza y solo instala lo que falte.";
 "Tools" = "Herramientas";
+"Turning off DirectX 11 via Vulkan…" = "Desactivando DirectX 11 por Vulkan…";
+"Turning on DirectX 11 via Vulkan…" = "Activando DirectX 11 por Vulkan…";
 "Unpin" = "Quitar de fijados";
 "Use the installers included in the folder" = "Usar los instaladores que trae la carpeta";
 "Use “Add Folder…” with a program's folder: Winery installs it with what it needs and puts it here, ready to open with one click." = "Usa «Añadir carpeta…» con la carpeta de un programa: Winery lo instala con lo que necesita y lo deja aquí, listo para abrir con un clic.";
@@ -153,6 +170,7 @@
 "Winetricks name (e.g. vcrun2019, dxvk, mfc140)" = "Nombre en Winetricks (p. ej. vcrun2019, dxvk, mfc140)";
 "You have no bottles yet. Create one first with the + button." = "Todavía no tienes botellas. Crea una primero con el botón +.";
 "“%@” does not look like a valid Winetricks name." = "«%@» no parece un nombre de Winetricks válido.";
+"“%@” is already in this bottle: reusing it." = "«%@» ya está en esta botella: se reutiliza.";
 "“%@” is no longer in its bottle. Open Winery to add it again." = "«%@» ya no está en su botella. Abre Winery para añadirlo de nuevo.";
 "“%@” is now a Mac app: open it from Launchpad, Spotlight or the Dock." = "«%@» ya es una app de Mac: ábrela desde el Launchpad, Spotlight o el Dock.";
 "“%@” is ready: open it from Programs with one click." = "«%@» está listo: ábrelo desde Programas con un clic.";

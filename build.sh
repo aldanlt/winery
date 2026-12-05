@@ -27,6 +27,23 @@ if [[ ! -f Resources/AppIcon.icns ]]; then
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
+# DXVK-macOS (DirectX 10/11 through Vulkan/MoltenVK), pinned to one release and checked by SHA-256.
+DXVK_URL="https://github.com/Gcenx/DXVK-macOS/releases/download/v1.10.3-20230507-repack/dxvk-macOS-async-v1.10.3-20230507-repack.tar.gz"
+DXVK_SHA="acd1520ad105d8ef124a09c8e11a259a5dc8bdc565ad18e0e52693f9807b2477"
+DXVK_TGZ=.build/dxvk/dxvk.tar.gz
+if [[ ! -f "$DXVK_TGZ" ]] || [[ "$(shasum -a 256 "$DXVK_TGZ" | cut -d' ' -f1)" != "$DXVK_SHA" ]]; then
+  mkdir -p .build/dxvk
+  curl -fsSL -o "$DXVK_TGZ" "$DXVK_URL"
+fi
+if [[ "$(shasum -a 256 "$DXVK_TGZ" | cut -d' ' -f1)" != "$DXVK_SHA" ]]; then
+  echo "DXVK download does not match its SHA-256; not bundling it." >&2
+else
+  rm -rf .build/dxvk/x && mkdir -p .build/dxvk/x
+  tar -xzf "$DXVK_TGZ" -C .build/dxvk/x --strip-components=1
+  mkdir -p "$APP/Contents/Resources/dxvk"
+  cp -R .build/dxvk/x/x64 .build/dxvk/x/x32 Resources/dxvk/LICENSE "$APP/Contents/Resources/dxvk/"
+fi
+
 codesign --force --sign - "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
 echo "Done: $APP"

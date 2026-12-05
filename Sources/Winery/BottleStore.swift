@@ -61,6 +61,18 @@ final class BottleStore: ObservableObject {
     func reload() {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         bottles = dirs.compactMap(Bottle.load).sorted { $0.config.created < $1.config.created }
+        refreshMacApps()
+    }
+
+    /// Rebuilds Mac apps made by an older Winery so their launcher matches this version.
+    private func refreshMacApps() {
+        guard let wine else { return }
+        for b in bottles {
+            for p in b.config.pinned {
+                guard let path = p.macApp, MacShortcut.isOutdated(path) else { continue }
+                MacShortcut.create(name: p.name, exe: URL(fileURLWithPath: p.path), bottle: b, wine: wine, replacing: path)
+            }
+        }
     }
 
     func redetectWine() { wine = WineEnvironment.detect() }
@@ -106,7 +118,7 @@ final class BottleStore: ObservableObject {
 
     /// Creates the folder right away (so it shows in the list) and sets up Wine in the background.
     @discardableResult
-    func create(name: String, version: WindowsVersion) -> Bottle {
+    func create(name: String, version: WindowsVersion, dxvk: Bool = DXVK.isAvailable) -> Bottle {
         let slug = name.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(24)
         let dir = root.appendingPathComponent("\(slug.isEmpty ? "bottle" : String(slug))-\(UUID().uuidString.prefix(6))",
                                               isDirectory: true)
@@ -114,7 +126,10 @@ final class BottleStore: ObservableObject {
         let bottle = Bottle(url: dir, config: BottleConfig(name: name, windowsVersion: version))
         bottle.save()
         bottles.append(bottle)
-        Task { await initialize(bottle) }
+        Task {
+            await initialize(bottle)
+            if dxvk && bottle.isInitialized { await setDXVK(true, in: bottle) }
+        }
         return bottle
     }
 
@@ -160,6 +175,30 @@ final class BottleStore: ObservableObject {
         var copy = bottle(b.id) ?? b
         copy.config.name = name
         update(copy)
+    }
+
+    /// Turns DirectX 10/11 through Vulkan (DXVK) on or off for a bottle.
+    func setDXVK(_ on: Bool, in b: Bottle) async {
+        guard let wine else { return }
+        busy[b.id] = on ? String(localized: "Turning on DirectX 11 via Vulkan…") : String(localized: "Turning off DirectX 11 via Vulkan…")
+        let environment = env(b)
+        await Self.stopWine(wine, environment: environment, after: .seconds(3))
+        var ok = true
+        if on {
+            ok = DXVK.copy(into: b.url)
+        } else {
+            DXVK.restore(in: b.url, wine: wine)
+        }
+        if ok, let reg = BundledInstallers.writeOverrides(DXVK.dlls, mode: on ? "native,builtin" : nil, in: b.url) {
+            ok = await Shell.run(wine.wine, ["regedit", "/S", reg], environment: environment, onOutput: appendLog) == 0
+            await Self.stopWine(wine, environment: environment, after: .seconds(5))
+        }
+        var copy = bottle(b.id) ?? b
+        copy.config.dxvk = ok ? on : DXVK.isInstalled(in: b.url)
+        update(copy)
+        busy[b.id] = nil
+        if !ok { fail(b, String(localized: "Could not change DirectX 11 via Vulkan.")) }
+        else { done(b, on ? String(localized: "DirectX 11 via Vulkan is on.") : String(localized: "DirectX 11 via Vulkan is off.")) }
     }
 
     func setWindowsVersion(_ b: Bottle, _ version: WindowsVersion) async {
@@ -209,10 +248,40 @@ final class BottleStore: ObservableObject {
         }
     }
 
+    /// A name no other app in the bottle uses: "Name", "Name 2", "Name 3"…
+    func uniqueProgramName(_ base: String, in b: Bottle, excluding id: UUID? = nil) -> String {
+        let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        let root = trimmed.isEmpty ? String(localized: "Program") : trimmed
+        let taken = Set((bottle(b.id) ?? b).config.pinned.filter { $0.id != id }.map { $0.name.lowercased() })
+        if !taken.contains(root.lowercased()) { return root }
+        var n = 2
+        while taken.contains("\(root) \(n)".lowercased()) { n += 1 }
+        return "\(root) \(n)"
+    }
+
+    func isProgramNameTaken(_ name: String, in b: Bottle, excluding id: UUID?) -> Bool {
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return (bottle(b.id) ?? b).config.pinned.contains { $0.id != id && $0.name.lowercased() == key }
+    }
+
+    /// Renames an app in the bottle (and its Mac app). Returns false if the name is empty or already used.
+    @discardableResult
+    func renameProgram(_ p: PinnedProgram, to newName: String, in b: Bottle) -> Bool {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !isProgramNameTaken(name, in: b, excluding: p.id) else { return false }
+        var copy = bottle(b.id) ?? b
+        guard let i = copy.config.pinned.firstIndex(where: { $0.id == p.id }) else { return false }
+        copy.config.pinned[i].name = name
+        update(copy)
+        if p.macApp != nil { createMacApp(for: copy.config.pinned[i], in: b, quiet: true) }
+        return true
+    }
+
     func pin(_ file: URL, in b: Bottle, name: String? = nil, macApp: Bool = false) {
         var copy = bottle(b.id) ?? b
         if !copy.config.pinned.contains(where: { $0.path == file.path }) {
-            copy.config.pinned.append(PinnedProgram(name: name ?? file.deletingPathExtension().lastPathComponent, path: file.path))
+            let unique = uniqueProgramName(name ?? file.deletingPathExtension().lastPathComponent, in: copy)
+            copy.config.pinned.append(PinnedProgram(name: unique, path: file.path))
             update(copy)
         }
         if macApp, let p = (bottle(b.id) ?? copy).config.pinned.first(where: { $0.path == file.path }) {
@@ -228,18 +297,19 @@ final class BottleStore: ObservableObject {
     }
 
     /// Makes a Mac app (in ~/Applications/Winery) that opens the program with one click.
-    func createMacApp(for p: PinnedProgram, in b: Bottle) {
+    func createMacApp(for p: PinnedProgram, in b: Bottle, quiet: Bool = false) {
         guard let wine, let current = bottle(b.id) else { return }
-        guard let app = MacShortcut.create(name: p.name, exe: URL(fileURLWithPath: p.path), bottle: current, wine: wine) else {
+        guard let app = MacShortcut.create(name: p.name, exe: URL(fileURLWithPath: p.path), bottle: current, wine: wine,
+                                           replacing: p.macApp) else {
             fail(b, String(localized: "Could not make the Mac app for “\(p.name)”."))
             return
         }
         var copy = current
         if let i = copy.config.pinned.firstIndex(where: { $0.id == p.id }) {
-            if let old = copy.config.pinned[i].macApp, old != app.path { MacShortcut.remove(old) }
             copy.config.pinned[i].macApp = app.path
             update(copy)
         }
+        if quiet { return }
         done(b, String(localized: "“\(p.name)” is now a Mac app: open it from Launchpad, Spotlight or the Dock."))
     }
 
@@ -257,22 +327,29 @@ final class BottleStore: ObservableObject {
     /// Gets a program folder ready: optionally copies it into the bottle,
     /// installs its requirements with Winetricks and pins the main executable.
     func prepareFolder(_ folder: URL, main: URL?, verbs: [String], bundled: [String: [URL]] = [:],
-                       copyIntoBottle: Bool, macApp: Bool = false, in b: Bottle) async {
+                       copyIntoBottle: Bool, macApp: Bool = false, name: String? = nil, in b: Bottle) async {
         let title = folder.lastPathComponent
+        let appName = name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? name! : title
         start(b, String(localized: "Preparing “\(title)”…"))
         var main = main
 
-        if copyIntoBottle {
+        // A folder that is already inside the bottle is used where it is.
+        if copyIntoBottle && !folder.standardizedFileURL.path.hasPrefix(b.driveC.standardizedFileURL.path + "/") {
             busy[b.id] = String(localized: "Copying “\(title)”…")
             let games = b.driveC.appendingPathComponent("Games", isDirectory: true)
+            let relativeMain = main.map { String($0.standardizedFileURL.path.dropFirst(folder.standardizedFileURL.path.count + 1)) }
             var dest = games.appendingPathComponent(title, isDirectory: true)
+            // The same program added again: reuse its copy instead of making a duplicate.
+            let reuse = Self.isCopy(of: folder, at: dest, main: relativeMain)
             var n = 2
-            while FileManager.default.fileExists(atPath: dest.path) {
+            while !reuse && FileManager.default.fileExists(atPath: dest.path) {
                 dest = games.appendingPathComponent("\(title) \(n)", isDirectory: true)
                 n += 1
             }
             let target = dest
-            do {
+            if reuse {
+                logLine(String(localized: "“\(title)” is already in this bottle: reusing it."))
+            } else { do {
                 try await Task.detached {
                     try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
                     try FileManager.default.copyItem(at: folder, to: target)
@@ -281,12 +358,12 @@ final class BottleStore: ObservableObject {
                 busy[b.id] = nil
                 fail(b, String(localized: "Could not copy “\(title)”: \(error.localizedDescription)"))
                 return
-            }
+            } }
             if let m = main {
                 let base = folder.standardizedFileURL.path
                 main = target.appendingPathComponent(String(m.standardizedFileURL.path.dropFirst(base.count + 1)))
             }
-            done(b, String(localized: "Copied to C:\\Games\\\(target.lastPathComponent)"))
+            if !reuse { done(b, String(localized: "Copied to C:\\Games\\\(target.lastPathComponent)")) }
         }
 
         cancelled.remove(b.id)
@@ -310,14 +387,25 @@ final class BottleStore: ObservableObject {
         }
 
         if let main {
-            pin(main, in: b, name: title, macApp: macApp)
-            done(b, String(localized: "“\(title)” is ready: open it from Programs with one click."))
+            pin(main, in: b, name: appName, macApp: macApp)
+            let pinnedName = bottle(b.id)?.config.pinned.first { $0.path == main.path }?.name ?? appName
+            done(b, String(localized: "“\(pinnedName)” is ready: open it from Programs with one click."))
         } else {
             done(b, String(localized: "No main file was chosen: open it with “Open File…”."))
         }
         if !failed.isEmpty {
             fail(b, String(localized: "Could not install: \(failed.joined(separator: ", ")). Check the log."))
         }
+    }
+
+    /// True when `dest` is an earlier copy of `folder` (same main file, same size), so it can be reused.
+    static func isCopy(of folder: URL, at dest: URL, main relativeMain: String?) -> Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: dest.path) else { return false }
+        guard let rel = relativeMain else { return false }
+        let a = folder.appendingPathComponent(rel), b = dest.appendingPathComponent(rel)
+        let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1 }
+        return fm.fileExists(atPath: b.path) && size(a) == size(b)
     }
 
     /// Start Menu shortcuts (.lnk) that installers leave in the bottle.

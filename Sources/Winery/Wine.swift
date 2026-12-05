@@ -45,6 +45,9 @@ struct WineEnvironment {
         // Winetricks otherwise asks GitHub for its latest version on every run.
         env["WINETRICKS_LATEST_VERSION_CHECK"] = "disabled"
         env["W_CACHE"] = BundledInstallers.cache.path
+        // DXVK: compile shaders in the background (less stutter) and do not write logs into the game folder.
+        env["DXVK_ASYNC"] = "1"
+        if !verbose { env["DXVK_LOG_LEVEL"] = "none" }
         env["PATH"] = [bin.path, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
             .joined(separator: ":")
         return env

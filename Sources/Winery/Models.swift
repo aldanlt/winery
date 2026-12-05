@@ -55,6 +55,8 @@ struct BottleConfig: Codable, Hashable {
     var windowsVersion: WindowsVersion
     var pinned: [PinnedProgram] = []
     var created = Date()
+    /// DirectX 10/11 through Vulkan (DXVK). Optional so older winery.json files still load.
+    var dxvk: Bool?
 }
 
 /// A bottle is a folder used as a WINEPREFIX (an isolated "Windows"),

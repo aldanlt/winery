@@ -21,7 +21,8 @@ Winery keeps your Windows programs in **bottles**: isolated Windows environments
   - make a **Mac app** for it in `~/Applications/Winery`, with the program's own icon, so it opens from Launchpad, the Dock or Spotlight.
 - **Open files:** use **Open File…**, drop files on the window or the Dock icon, or pick **Open With → Winery** in Finder. Works with `.exe`, `.msi`, `.bat` and `.lnk`.
 - **Requirements:** install Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, Microsoft fonts or any other [Winetricks](https://github.com/Winetricks/winetricks) component with one click, and see what is already installed. Installs can be stopped at any time, and .NET installs skip the precompilation step that hangs under Wine.
-- **Apps:** each bottle has an app grid with the programs' own icons; one click opens them. Right-click to make or remove a Mac app. The Start Menu shortcuts that installers create show up there too.
+- **DirectX 11:** bottles can run DirectX 10/11 through Vulkan with [DXVK-macOS](https://github.com/Gcenx/DXVK-macOS), on Metal via MoltenVK. Wine's own Direct3D cannot create DirectX 11 devices on macOS, so most recent games (Unity, Unreal…) need it. It is on by default in new bottles and can be switched in **Tools**. DXVK ships inside Winery (zlib licence).
+- **Apps:** each bottle has an app grid with the programs' own icons; one click opens them. Right-click to rename them or to make or remove a Mac app. Names are unique, and adding the same folder again reuses the program instead of duplicating it. The Start Menu shortcuts that installers create show up there too.
 - **Tools:** Wine configuration, Registry Editor, Command Prompt, File Explorer, Task Manager, Add or Remove Programs, Drive C: in Finder, and force-quit for every process in a bottle.
 - **Log:** live Wine and Winetricks output, with a detailed mode for troubleshooting.
 - **Liquid Glass** design on macOS 26, translucent materials on earlier versions.

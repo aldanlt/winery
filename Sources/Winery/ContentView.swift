@@ -127,6 +127,7 @@ struct CreateBottleView: View {
     var onCreated: (String) -> Void
     @State private var name = ""
     @State private var version: WindowsVersion = .win10
+    @State private var dxvk = DXVK.isAvailable
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -136,6 +137,11 @@ struct CreateBottleView: View {
                 Picker("Windows version", selection: $version) {
                     ForEach(WindowsVersion.allCases) { Text($0.label).tag($0) }
                 }
+                Toggle(isOn: $dxvk) {
+                    Text("DirectX 11 via Vulkan (DXVK)")
+                    Text("Needed by most recent games. Uses Metal through MoltenVK.")
+                }
+                .disabled(!DXVK.isAvailable)
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
@@ -147,7 +153,7 @@ struct CreateBottleView: View {
                     .keyboardShortcut(.cancelAction)
                     .glassButton()
                 Button("Create") {
-                    let b = store.create(name: name.trimmingCharacters(in: .whitespaces), version: version)
+                    let b = store.create(name: name.trimmingCharacters(in: .whitespaces), version: version, dxvk: dxvk)
                     onCreated(b.id)
                     dismiss()
                 }

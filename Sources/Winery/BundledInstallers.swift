@@ -134,12 +134,13 @@ enum BundledInstallers {
     }
 
     /// A .reg file that sets DLL overrides, in the bottle's temp folder. Returns its Windows path.
-    static func writeOverrides(_ dlls: [String], mode: String, in bottle: URL) -> String? {
+    /// `mode` nil removes the overrides.
+    static func writeOverrides(_ dlls: [String], mode: String?, in bottle: URL) -> String? {
         let temp = bottle.appendingPathComponent("drive_c/windows/temp", isDirectory: true)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let name = "winery-overrides-\(UUID().uuidString.prefix(8)).reg"
         var text = "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]\r\n"
-        for dll in dlls { text += "\"\(dll)\"=\"\(mode)\"\r\n" }
+        for dll in dlls { text += "\"\(dll)\"=" + (mode.map { "\"\($0)\"" } ?? "-") + "\r\n" }
         guard (try? text.write(to: temp.appendingPathComponent(name), atomically: true, encoding: .utf8)) != nil
         else { return nil }
         return "C:\\windows\\temp\\\(name)"

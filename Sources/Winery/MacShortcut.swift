@@ -7,20 +7,22 @@ enum MacShortcut {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Winery", isDirectory: true)
     }
 
+    /// Bumped whenever the launcher changes, so apps made by older versions are rebuilt.
+    static let version = 2
+
     private static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
-    /// Creates (or replaces) the app and returns its location.
+    /// Creates the app, or rebuilds the one at `replacing`, and returns its location.
+    /// Never overwrites the app of another program: names get " (Bottle)" or a number instead.
     @discardableResult
-    static func create(name: String, exe: URL, bottle: Bottle, wine: WineEnvironment) -> URL? {
+    static func create(name: String, exe: URL, bottle: Bottle, wine: WineEnvironment, replacing: String? = nil) -> URL? {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        var app = folder.appendingPathComponent("\(safe).app", isDirectory: true)
-        // Another bottle already has a program with this name: keep both.
-        if fm.fileExists(atPath: app.path), launcherTarget(app)?.prefix != bottle.url.path {
-            app = folder.appendingPathComponent("\(safe) (\(bottle.config.name)).app", isDirectory: true)
-        }
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
+        let app = availablePath(for: safe.isEmpty ? "Program" : safe, exe: exe, bottle: bottle, replacing: replacing)
         try? fm.removeItem(at: app)
+        if let replacing, replacing != app.path { remove(replacing) }
         let contents = app.appendingPathComponent("Contents", isDirectory: true)
         let macOS = contents.appendingPathComponent("MacOS", isDirectory: true)
         let resources = contents.appendingPathComponent("Resources", isDirectory: true)
@@ -42,6 +44,7 @@ enum MacShortcut {
                 "NSHighResolutionCapable": true,
                 "WineryBottle": bottle.url.path,
                 "WineryProgram": exe.path,
+                "WineryShortcutVersion": version,
             ]
             let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             try plist.write(to: contents.appendingPathComponent("Info.plist"))
@@ -65,6 +68,28 @@ enum MacShortcut {
         try? FileManager.default.removeItem(atPath: path)
     }
 
+    /// The first free name: "Name.app", then "Name (Bottle).app", then "Name (Bottle) 2.app"…
+    /// A slot is free if nothing is there, or it is this same program's app.
+    private static func availablePath(for safe: String, exe: URL, bottle: Bottle, replacing: String?) -> URL {
+        let fm = FileManager.default
+        let bottleName = bottle.config.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        var names = [safe, "\(safe) (\(bottleName))"]
+        names += (2...99).map { "\(safe) (\(bottleName)) \($0)" }
+        for n in names {
+            let url = folder.appendingPathComponent("\(n).app", isDirectory: true)
+            if !fm.fileExists(atPath: url.path) || url.path == replacing { return url }
+            if let t = launcherTarget(url), t.prefix == bottle.url.path, t.exe == exe.path { return url }
+        }
+        return folder.appendingPathComponent("\(safe) \(UUID().uuidString.prefix(4)).app", isDirectory: true)
+    }
+
+    /// True for an app made by an older Winery (its launcher needs rebuilding).
+    static func isOutdated(_ path: String) -> Bool {
+        guard let info = NSDictionary(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist"))
+        else { return false }
+        return (info["WineryShortcutVersion"] as? Int ?? 1) < version
+    }
+
     private static func launcherTarget(_ app: URL) -> (prefix: String, exe: String)? {
         guard let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
               let prefix = info["WineryBottle"] as? String, let exe = info["WineryProgram"] as? String else { return nil }
@@ -83,6 +108,7 @@ enum MacShortcut {
         EXE=\(quote(exe.path))
         export WINEPREFIX=\(quote(bottle.url.path))
         export WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0 WINEDLLOVERRIDES='winemenubuilder.exe=d'
+        export DXVK_ASYNC=1 DXVK_LOG_LEVEL=none
         export PATH=\(quote(wine.bin.path)):/usr/bin:/bin:/usr/sbin:/sbin
         alert() { /usr/bin/osascript -e "display alert \\"$1\\" as critical" >/dev/null 2>&1; exit 1; }
         [ -x "$WINE" ] || alert \(quote(missingWine))

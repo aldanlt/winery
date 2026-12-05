@@ -99,7 +99,10 @@ struct BottleHeader: View {
                         Button { newName = bottle.config.name; editingName = true } label: { Image(systemName: "pencil") }
                             .buttonStyle(.borderless).help("Rename")
                     }
-                    Text(bottle.config.windowsVersion.label).font(.callout).foregroundStyle(.secondary)
+                    Text(bottle.config.dxvk == true
+                         ? String(localized: "\(bottle.config.windowsVersion.label) · DirectX 11 via Vulkan")
+                         : bottle.config.windowsVersion.label)
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let busy {
@@ -156,6 +159,11 @@ struct BottleHeader: View {
                         Button("File Explorer") { store.launch(["explorer"], in: bottle, title: "explorer") }
                         Button("Task Manager") { store.launch(["taskmgr"], in: bottle, title: "taskmgr") }
                         Button("Add or Remove Programs") { store.launch(["uninstaller"], in: bottle, title: "uninstaller") }
+                        Divider()
+                        Toggle("DirectX 11 via Vulkan (DXVK)", isOn: Binding(
+                            get: { bottle.config.dxvk == true },
+                            set: { on in Task { await store.setDXVK(on, in: bottle) } }))
+                            .disabled(!DXVK.isAvailable || store.busy[bottle.id] != nil)
                     } label: { Label("Tools", systemImage: "wrench.and.screwdriver") }
                         .glassButton()
                         .fixedSize()
@@ -188,6 +196,9 @@ struct ProgramsTab: View {
     @EnvironmentObject var store: BottleStore
     let bottle: Bottle
     @State private var shortcuts: [URL] = []
+    @State private var renaming: PinnedProgram?
+    @State private var newName = ""
+    @State private var nameTaken = false
 
     private let columns = [GridItem(.adaptive(minimum: 112, maximum: 140), spacing: 14)]
 
@@ -218,6 +229,7 @@ struct ProgramsTab: View {
                             }
                             .contextMenu {
                                 Button("Open") { store.open(exe, in: bottle) }
+                                Button("Rename…") { newName = p.name; renaming = p }
                                 if p.macApp != nil {
                                     Button("Show Mac App in Finder") {
                                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.macApp!)])
@@ -257,6 +269,24 @@ struct ProgramsTab: View {
         }
         .onAppear { shortcuts = store.startMenuShortcuts(bottle) }
         .onChange(of: store.busy[bottle.id]) { _, _ in shortcuts = store.startMenuShortcuts(bottle) }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Save") {
+                if let p = renaming, !store.renameProgram(p, to: newName, in: bottle),
+                   !newName.trimmingCharacters(in: .whitespaces).isEmpty {
+                    nameTaken = true
+                }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        } message: {
+            Text("Its Mac app is renamed too.")
+        }
+        .alert("That name is already used", isPresented: $nameTaken) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Another app in this bottle is called “\(newName.trimmingCharacters(in: .whitespaces))”. Choose a different name.")
+        }
     }
 }
 
@@ -457,6 +487,7 @@ struct AddFolderView: View {
     @State private var copyIntoBottle = true
     @State private var useBundled = true
     @State private var makeMacApp = true
+    @State private var appName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -472,6 +503,15 @@ struct AddFolderView: View {
             if let analysis {
                 Form {
                     Section("Main file") {
+                        TextField("App name", text: $appName)
+                        if store.isProgramNameTaken(appName, in: bottle, excluding: existingProgram?.id) {
+                            Text("Another app in this bottle has this name: it will be saved as “\(store.uniqueProgramName(appName, in: bottle))”.")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                        if let existing = existingProgram {
+                            Text("This program is already in the bottle as “\(existing.name)”: Winery reuses it and only installs what is missing.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         if analysis.candidates.isEmpty {
                             Text("No Windows executable was found in this folder.").foregroundStyle(.secondary)
                         } else {
@@ -561,11 +601,23 @@ struct AddFolderView: View {
             let target = folder
             let result = await Task.detached { FolderAnalyzer.analyze(target) }.value
             main = result.main
+            appName = folder.lastPathComponent
             selected = Set(result.requirements.filter(\.recommended).map(\.verb))
             analysis = result
+            if let existing = existingProgram { appName = existing.name }
             installed = await store.installedComponents(bottle)
             selected.subtract(installed)
         }
+    }
+
+    /// The app this folder already became in the bottle, if it was added before.
+    private var existingProgram: PinnedProgram? {
+        guard let main, let analysis else { return nil }
+        let rel = analysis.relativePath(main)
+        let candidates = [main.path,
+                          bottle.driveC.appendingPathComponent("Games/\(folder.lastPathComponent)/\(rel)").path]
+        let current = store.bottle(bottle.id) ?? bottle
+        return current.config.pinned.first { candidates.contains($0.path) }
     }
 
     private func prepare() {
@@ -579,9 +631,17 @@ struct AddFolderView: View {
             for r in analysis.requirements where verbs.contains(r.verb) && !r.installers.isEmpty { bundled[r.verb] = r.installers }
         }
         let installers = bundled
+        let existing = existingProgram
+        let name = appName
+        let target = bottle
         Task {
             await store.prepareFolder(folder, main: chosenMain, verbs: verbs, bundled: installers,
-                                      copyIntoBottle: copy, macApp: macApp, in: bottle)
+                                      copyIntoBottle: copy, macApp: macApp, name: existing?.name ?? name, in: target)
+            // Added again with a new name: rename the existing app (and its Mac app).
+            if let existing, existing.name != name.trimmingCharacters(in: .whitespacesAndNewlines),
+               let current = store.bottle(target.id)?.config.pinned.first(where: { $0.id == existing.id }) {
+                store.renameProgram(current, to: name, in: target)
+            }
         }
         dismiss()
     }
