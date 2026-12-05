@@ -6,6 +6,8 @@ struct DetectedRequirement: Identifiable, Hashable, Sendable {
     var reasons: [String]
     /// False when the only evidence is a bundled installer for something big and rarely needed (.NET, XNA).
     var recommended: Bool
+    /// Installers for this requirement that ship inside the folder.
+    var installers: [URL] = []
     var id: String { verb }
     var name: String {
         Catalog.groups.flatMap(\.items).first { $0.verb == verb }?.name ?? verb
@@ -101,6 +103,7 @@ enum FolderAnalyzer {
         // 2. Requirements
         var found: [String: [String]] = [:]
         var strong: Set<String> = []
+        var bundled: [String: [URL]] = [:]
         func add(_ verb: String, _ reason: String, strongEvidence: Bool = true) {
             if !(found[verb]?.contains(reason) ?? false) { found[verb, default: []].append(reason) }
             if strongEvidence { strong.insert(verb) }
@@ -110,9 +113,11 @@ enum FolderAnalyzer {
         for f in files {
             let ext = f.url.pathExtension.lowercased()
             guard ext == "exe" || ext == "msi" else { continue }
-            let name = f.url.lastPathComponent.lowercased()
+            // The year is often only in the folder name: _CommonRedist/vcredist/2010/vcredist_x64.exe
+            let name = f.url.standardizedFileURL.pathComponents.suffix(3).joined(separator: "/").lowercased()
             let label = String(localized: "Includes \(f.url.lastPathComponent)")
             for verb in verbs(forInstaller: name) {
+                bundled[verb, default: []].append(f.url)
                 // Repacks often ship the same generic redistributables with every program.
                 // .NET and XNA are big, slow to install under Wine and rarely needed, so they stay optional.
                 let heavy = verb.hasPrefix("dotnet") || verb.hasPrefix("xna")
@@ -168,10 +173,13 @@ enum FolderAnalyzer {
         if found["dotnet48"] != nil, let r = found.removeValue(forKey: "dotnet40") {
             found["dotnet48"]! += r
             if strong.contains("dotnet40") { strong.insert("dotnet48") }
+            // Winetricks' dotnet48 installs dotnet40 first, so its installer is still useful.
+            bundled["dotnet48", default: []] += bundled.removeValue(forKey: "dotnet40") ?? []
         }
 
         let order = Catalog.groups.flatMap(\.items).map(\.verb)
-        let requirements = found.map { DetectedRequirement(verb: $0.key, reasons: $0.value, recommended: strong.contains($0.key)) }
+        let requirements = found.map { DetectedRequirement(verb: $0.key, reasons: $0.value, recommended: strong.contains($0.key),
+                                                           installers: bundled[$0.key] ?? []) }
             .sorted { (order.firstIndex(of: $0.verb) ?? 99, $0.verb) < (order.firstIndex(of: $1.verb) ?? 99, $1.verb) }
         return FolderAnalysis(folder: folder, candidates: candidates, requirements: requirements)
     }

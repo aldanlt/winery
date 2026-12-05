@@ -42,6 +42,9 @@ struct WineEnvironment {
         var overrides = "winemenubuilder.exe=d"
         if let extra = extraOverrides { overrides = extra + ";" + overrides }
         env["WINEDLLOVERRIDES"] = overrides
+        // Winetricks otherwise asks GitHub for its latest version on every run.
+        env["WINETRICKS_LATEST_VERSION_CHECK"] = "disabled"
+        env["W_CACHE"] = BundledInstallers.cache.path
         env["PATH"] = [bin.path, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
             .joined(separator: ":")
         return env

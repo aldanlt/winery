@@ -13,6 +13,26 @@ enum WindowsVersion: String, CaseIterable, Codable, Identifiable {
         case .winxp: return "Windows XP"
         }
     }
+
+    /// The version a bottle is set to, read straight from its registry file (no need to start Wine).
+    static func current(in bottle: URL) -> WindowsVersion? {
+        guard let reg = try? String(contentsOf: bottle.appendingPathComponent("system.reg"), encoding: .utf8),
+              let header = reg.range(of: #"[Software\\Microsoft\\Windows NT\\CurrentVersion]"#)
+        else { return nil }
+        let body = reg[header.upperBound...].components(separatedBy: "\n\n").first ?? ""
+        guard let line = body.split(separator: "\n").first(where: { $0.hasPrefix(#""CurrentBuildNumber"="#) }),
+              let build = Int(line.dropFirst(#""CurrentBuildNumber"=""#.count).dropLast())
+        else { return nil }
+        switch build {
+        case 22000...: return .win11
+        case 10240..<22000: return .win10
+        case 9600..<10240: return .win81
+        case 9200..<9600: return .win8
+        case 7600..<9200: return .win7
+        case ..<3000: return .winxp
+        default: return nil
+        }
+    }
 }
 
 /// A folder waiting to be added to a bottle with "Add Folder".
@@ -26,6 +46,8 @@ struct PinnedProgram: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var path: String
+    /// The Mac app made for it in ~/Applications/Winery, if any.
+    var macApp: String?
 }
 
 struct BottleConfig: Codable, Hashable {

@@ -189,28 +189,13 @@ struct ProgramsTab: View {
     let bottle: Bottle
     @State private var shortcuts: [URL] = []
 
+    private let columns = [GridItem(.adaptive(minimum: 112, maximum: 140), spacing: 14)]
+
     var body: some View {
-        List {
-            Section {
-                if bottle.config.pinned.isEmpty {
-                    Text("Pin the programs you use often to open them with one click, or use “Add Folder…”.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(bottle.config.pinned) { p in
-                    ProgramRow(name: p.name, detail: p.path,
-                               missing: !FileManager.default.fileExists(atPath: p.path)) {
-                        store.open(URL(fileURLWithPath: p.path), in: bottle)
-                    }
-                    .contextMenu {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.path)])
-                        }
-                        Button("Unpin", role: .destructive) { store.unpin(p, in: bottle) }
-                    }
-                }
-            } header: {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("Pinned")
+                    Text("Apps").font(.headline)
                     Spacer()
                     Button("Pin Program…") {
                         if let file = chooseFile(startingAt: bottle.driveC, prompt: String(localized: "Pin")) {
@@ -219,55 +204,108 @@ struct ProgramsTab: View {
                     }
                     .buttonStyle(.borderless)
                 }
-            }
-
-            Section {
-                if shortcuts.isEmpty {
-                    Text("Programs you install in this bottle show up here.").foregroundStyle(.secondary)
-                }
-                ForEach(shortcuts, id: \.self) { lnk in
-                    ProgramRow(name: lnk.deletingPathExtension().lastPathComponent,
-                               detail: lnk.deletingLastPathComponent().lastPathComponent, missing: false) {
-                        store.launch(["start", "/unix", lnk.path], in: bottle, title: lnk.lastPathComponent)
+                if bottle.config.pinned.isEmpty {
+                    Text("Use “Add Folder…” with a program's folder: Winery installs it with what it needs and puts it here, ready to open with one click.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                        ForEach(bottle.config.pinned) { p in
+                            let exe = URL(fileURLWithPath: p.path)
+                            ProgramTile(name: p.name, exe: exe, missing: !FileManager.default.fileExists(atPath: p.path),
+                                        hasMacApp: p.macApp != nil) {
+                                store.open(exe, in: bottle)
+                            }
+                            .contextMenu {
+                                Button("Open") { store.open(exe, in: bottle) }
+                                if p.macApp != nil {
+                                    Button("Show Mac App in Finder") {
+                                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.macApp!)])
+                                    }
+                                    Button("Remove Mac App") { store.removeMacApp(for: p, in: bottle) }
+                                } else {
+                                    Button("Make Mac App") { store.createMacApp(for: p, in: bottle) }
+                                }
+                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([exe]) }
+                                Divider()
+                                Button("Unpin", role: .destructive) { store.unpin(p, in: bottle) }
+                            }
+                        }
                     }
                 }
-            } header: {
+
                 HStack {
-                    Text("Installed (Start Menu)")
+                    Text("Installed (Start Menu)").font(.headline)
                     Spacer()
                     Button { shortcuts = store.startMenuShortcuts(bottle) } label: { Image(systemName: "arrow.clockwise") }
                         .buttonStyle(.borderless).help("Refresh")
                 }
+                .padding(.top, 6)
+                if shortcuts.isEmpty {
+                    Text("Programs you install in this bottle show up here.").foregroundStyle(.secondary)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                        ForEach(shortcuts, id: \.self) { lnk in
+                            ProgramTile(name: lnk.deletingPathExtension().lastPathComponent, exe: nil, missing: false, hasMacApp: false) {
+                                store.launch(["start", "/unix", lnk.path], in: bottle, title: lnk.lastPathComponent)
+                            }
+                        }
+                    }
+                }
             }
+            .padding(16)
         }
-        .scrollContentBackground(.hidden)
         .onAppear { shortcuts = store.startMenuShortcuts(bottle) }
         .onChange(of: store.busy[bottle.id]) { _, _ in shortcuts = store.startMenuShortcuts(bottle) }
     }
 }
 
-struct ProgramRow: View {
+/// One app in the bottle: its icon and name; a click opens it.
+struct ProgramTile: View {
     let name: String
-    let detail: String
+    let exe: URL?
     let missing: Bool
+    let hasMacApp: Bool
     let action: () -> Void
+    @State private var icon: NSImage?
+    @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "app.dashed").font(.title2).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                Text(missing ? String(localized: "File not found") : detail)
-                    .font(.caption).foregroundStyle(missing ? .red : .secondary)
-                    .lineLimit(1).truncationMode(.middle)
+        Button(action: action) {
+            VStack(spacing: 8) {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let icon {
+                            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
+                        } else {
+                            Image(systemName: "app.dashed").resizable().scaledToFit().padding(8).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 56, height: 56)
+                    .opacity(missing ? 0.35 : 1)
+                    if hasMacApp {
+                        Image(systemName: "macwindow").font(.caption2).padding(3)
+                            .background(.thinMaterial, in: Circle())
+                            .help("Also a Mac app")
+                    }
+                }
+                Text(missing ? String(localized: "\(name) (missing)") : name)
+                    .font(.callout).lineLimit(2).multilineTextAlignment(.center)
+                    .foregroundStyle(missing ? .red : .primary)
             }
-            Spacer()
-            Button(action: action) { Image(systemName: "play.fill") }
-                .glassButton()
-                .disabled(missing)
-                .help("Open")
+            .frame(maxWidth: .infinity, minHeight: 104)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 16).fill(.white.opacity(hovering ? 0.12 : 0.05)))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
         }
-        .padding(.vertical, 3)
+        .buttonStyle(.plain)
+        .disabled(missing)
+        .onHover { hovering = $0 }
+        .help(exe?.path ?? name)
+        .task(id: exe) {
+            guard let exe else { return }
+            icon = await Task.detached { ProgramIcon.image(for: exe) }.value
+        }
     }
 }
 
@@ -416,7 +454,9 @@ struct AddFolderView: View {
     @State private var installed: Set<String> = []
     @State private var main: URL?
     @State private var selected: Set<String> = []
-    @State private var copyIntoBottle = false
+    @State private var copyIntoBottle = true
+    @State private var useBundled = true
+    @State private var makeMacApp = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -461,6 +501,10 @@ struct AddFolderView: View {
                                     }
                                     Text(r.reasons.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    if useBundled && !r.installers.isEmpty && !installed.contains(r.verb) {
+                                        Label("Uses the folder's installer", systemImage: "shippingbox")
+                                            .font(.caption).foregroundStyle(Color.winery)
+                                    }
                                     if !r.recommended && !installed.contains(r.verb) {
                                         Text("Only its installer is included. Most programs do not need it, and it takes a long time to install.")
                                             .font(.caption).foregroundStyle(.tertiary)
@@ -472,12 +516,22 @@ struct AddFolderView: View {
                     } header: {
                         Text("Requirements")
                     } footer: {
-                        Text("Winery does not run the installers bundled in the folder: it installs the official versions with Winetricks.")
+                        if analysis.requirements.contains(where: { !$0.installers.isEmpty }) {
+                            Toggle("Use the installers included in the folder", isOn: $useBundled)
+                                .toggleStyle(.checkbox).font(.caption)
+                            Text(useBundled
+                                 ? "Copies identical to Microsoft's are installed without downloading anything; Visual C++, DirectX and OpenAL ones are installed directly. Anything else is downloaded with Winetricks."
+                                 : "Every requirement is downloaded and installed with Winetricks.")
+                        } else {
+                            Text("Requirements are downloaded and installed with Winetricks.")
+                        }
                     }
                     Section {
-                        Toggle("Copy the folder into the bottle (C:\\Games)", isOn: $copyIntoBottle)
+                        Toggle("Install the program in the bottle (C:\\Games)", isOn: $copyIntoBottle)
+                        Toggle("Make a Mac app for it (Launchpad, Dock, Spotlight)", isOn: $makeMacApp)
+                            .disabled(main == nil)
                     } footer: {
-                        Text("Leave it off to use the folder where it is.")
+                        Text("The program shows up in the bottle's Programs, ready to open with one click.")
                     }
                 }
                 .formStyle(.grouped)
@@ -509,7 +563,6 @@ struct AddFolderView: View {
             main = result.main
             selected = Set(result.requirements.filter(\.recommended).map(\.verb))
             analysis = result
-            // Winetricks takes a few seconds to answer; show the analysis first.
             installed = await store.installedComponents(bottle)
             selected.subtract(installed)
         }
@@ -520,8 +573,15 @@ struct AddFolderView: View {
         let verbs = analysis.requirements.map(\.verb).filter { selected.contains($0) && !installed.contains($0) }
         let chosenMain = main
         let copy = copyIntoBottle
+        let macApp = makeMacApp && main != nil
+        var bundled: [String: [URL]] = [:]
+        if useBundled {
+            for r in analysis.requirements where verbs.contains(r.verb) && !r.installers.isEmpty { bundled[r.verb] = r.installers }
+        }
+        let installers = bundled
         Task {
-            await store.prepareFolder(folder, main: chosenMain, verbs: verbs, copyIntoBottle: copy, in: bottle)
+            await store.prepareFolder(folder, main: chosenMain, verbs: verbs, bundled: installers,
+                                      copyIntoBottle: copy, macApp: macApp, in: bottle)
         }
         dismiss()
     }

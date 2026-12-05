@@ -8,7 +8,7 @@
 
 ---
 
-Winery keeps your Windows programs in **bottles**: isolated Windows environments, each with its own programs and requirements. Add a program folder and Winery finds its main executable, installs what it needs (Visual C++, .NET, DirectX…) and leaves it ready to open with one click.
+Winery keeps your Windows programs in **bottles**: isolated Windows environments, each with its own programs and requirements. Drop in a program's folder and Winery installs the program and everything it needs (Visual C++, .NET, DirectX…) in a bottle, then gives you an app icon that opens it with one click, from Winery or straight from Launchpad, the Dock or Spotlight.
 
 ## Features
 
@@ -16,11 +16,12 @@ Winery keeps your Windows programs in **bottles**: isolated Windows environments
 - **Add Folder:** choose or drop a program folder and Winery will:
   - find the main executable (it recognises Unity and Unreal layouts and skips uninstallers, crash handlers and setup files);
   - detect its requirements from the DLLs it imports, the redistributable installers it ships with and its .NET configuration;
-  - install them with Winetricks, from the official sources, without running the installers bundled in the folder;
-  - pin the program so it opens with one click. You can also copy the folder into the bottle.
+  - install them in one go. If the folder ships its own installers, Winery uses them: copies identical to Microsoft's (checked by SHA-256) go through Winetricks without downloading anything, and Visual C++, DirectX and OpenAL ones are installed directly with the same settings Winetricks applies. Anything else is downloaded with Winetricks;
+  - install the program in the bottle (`C:\Games`) and add it to the bottle's apps;
+  - make a **Mac app** for it in `~/Applications/Winery`, with the program's own icon, so it opens from Launchpad, the Dock or Spotlight.
 - **Open files:** use **Open File…**, drop files on the window or the Dock icon, or pick **Open With → Winery** in Finder. Works with `.exe`, `.msi`, `.bat` and `.lnk`.
 - **Requirements:** install Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, Microsoft fonts or any other [Winetricks](https://github.com/Winetricks/winetricks) component with one click, and see what is already installed. Installs can be stopped at any time, and .NET installs skip the precompilation step that hangs under Wine.
-- **Programs:** pinned programs plus the Start Menu shortcuts that installers create in the bottle.
+- **Apps:** each bottle has an app grid with the programs' own icons; one click opens them. Right-click to make or remove a Mac app. The Start Menu shortcuts that installers create show up there too.
 - **Tools:** Wine configuration, Registry Editor, Command Prompt, File Explorer, Task Manager, Add or Remove Programs, Drive C: in Finder, and force-quit for every process in a bottle.
 - **Log:** live Wine and Winetricks output, with a detailed mode for troubleshooting.
 - **Liquid Glass** design on macOS 26, translucent materials on earlier versions.

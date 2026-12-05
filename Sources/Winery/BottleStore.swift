@@ -143,6 +143,7 @@ final class BottleStore: ObservableObject {
         }
         do {
             try FileManager.default.trashItem(at: b.url, resultingItemURL: nil)
+            for p in b.config.pinned { MacShortcut.remove(p.macApp) }
             done(b, String(localized: "Bottle moved to the Trash."))
         } catch {
             fail(b, String(localized: "Could not delete it: \(error.localizedDescription)"))
@@ -192,6 +193,7 @@ final class BottleStore: ObservableObject {
         start(b, title)
         let environment = env(b)
         Task {
+            await disablePrecompileServices(b)
             let code = await Shell.run(wine.wine, args, environment: environment, directory: directory,
                                        onOutput: appendLog)
             done(b, String(localized: "\(title) closed (code \(Int(code)))."))
@@ -207,24 +209,55 @@ final class BottleStore: ObservableObject {
         }
     }
 
-    func pin(_ file: URL, in b: Bottle, name: String? = nil) {
+    func pin(_ file: URL, in b: Bottle, name: String? = nil, macApp: Bool = false) {
         var copy = bottle(b.id) ?? b
-        guard !copy.config.pinned.contains(where: { $0.path == file.path }) else { return }
-        copy.config.pinned.append(PinnedProgram(name: name ?? file.deletingPathExtension().lastPathComponent, path: file.path))
-        update(copy)
+        if !copy.config.pinned.contains(where: { $0.path == file.path }) {
+            copy.config.pinned.append(PinnedProgram(name: name ?? file.deletingPathExtension().lastPathComponent, path: file.path))
+            update(copy)
+        }
+        if macApp, let p = (bottle(b.id) ?? copy).config.pinned.first(where: { $0.path == file.path }) {
+            createMacApp(for: p, in: b)
+        }
     }
 
     func unpin(_ p: PinnedProgram, in b: Bottle) {
         var copy = bottle(b.id) ?? b
         copy.config.pinned.removeAll { $0.id == p.id }
         update(copy)
+        MacShortcut.remove(p.macApp)
+    }
+
+    /// Makes a Mac app (in ~/Applications/Winery) that opens the program with one click.
+    func createMacApp(for p: PinnedProgram, in b: Bottle) {
+        guard let wine, let current = bottle(b.id) else { return }
+        guard let app = MacShortcut.create(name: p.name, exe: URL(fileURLWithPath: p.path), bottle: current, wine: wine) else {
+            fail(b, String(localized: "Could not make the Mac app for “\(p.name)”."))
+            return
+        }
+        var copy = current
+        if let i = copy.config.pinned.firstIndex(where: { $0.id == p.id }) {
+            if let old = copy.config.pinned[i].macApp, old != app.path { MacShortcut.remove(old) }
+            copy.config.pinned[i].macApp = app.path
+            update(copy)
+        }
+        done(b, String(localized: "“\(p.name)” is now a Mac app: open it from Launchpad, Spotlight or the Dock."))
+    }
+
+    func removeMacApp(for p: PinnedProgram, in b: Bottle) {
+        MacShortcut.remove(p.macApp)
+        var copy = bottle(b.id) ?? b
+        if let i = copy.config.pinned.firstIndex(where: { $0.id == p.id }) {
+            copy.config.pinned[i].macApp = nil
+            update(copy)
+        }
     }
 
     // MARK: - Add folder
 
     /// Gets a program folder ready: optionally copies it into the bottle,
     /// installs its requirements with Winetricks and pins the main executable.
-    func prepareFolder(_ folder: URL, main: URL?, verbs: [String], copyIntoBottle: Bool, in b: Bottle) async {
+    func prepareFolder(_ folder: URL, main: URL?, verbs: [String], bundled: [String: [URL]] = [:],
+                       copyIntoBottle: Bool, macApp: Bool = false, in b: Bottle) async {
         let title = folder.lastPathComponent
         start(b, String(localized: "Preparing “\(title)”…"))
         var main = main
@@ -257,11 +290,18 @@ final class BottleStore: ObservableObject {
         }
 
         cancelled.remove(b.id)
+        var remaining = verbs
+        var ranDirectly = false
+        let usable = bundled.filter { verbs.contains($0.key) && !$0.value.isEmpty }
+        if !usable.isEmpty {
+            (remaining, ranDirectly) = await installBundled(usable, verbs: verbs, in: b)
+        }
         var failed: [String] = []
-        for (i, verb) in verbs.enumerated() {
-            if cancelled.contains(b.id) { break }
-            busy[b.id] = String(localized: "Installing \(verb) (\(i + 1) of \(verbs.count))…")
-            if !(await install(verb, in: b, keepBusy: true)) { failed.append(verb) }
+        if !remaining.isEmpty && !cancelled.contains(b.id) {
+            failed = await install(remaining, in: b, keepBusy: true)
+        } else if ranDirectly {
+            busy[b.id] = String(localized: "Finishing…")
+            await finishWineSession(b)
         }
         busy[b.id] = nil
         if cancelled.contains(b.id) {
@@ -270,8 +310,8 @@ final class BottleStore: ObservableObject {
         }
 
         if let main {
-            pin(main, in: b, name: title)
-            done(b, String(localized: "“\(title)” is ready in Programs → Pinned (\(main.lastPathComponent))."))
+            pin(main, in: b, name: title, macApp: macApp)
+            done(b, String(localized: "“\(title)” is ready: open it from Programs with one click."))
         } else {
             done(b, String(localized: "No main file was chosen: open it with “Open File…”."))
         }
@@ -302,11 +342,12 @@ final class BottleStore: ObservableObject {
 
     // MARK: - Requirements (Winetricks)
 
+    /// What Winetricks has installed. `winetricks list-installed` only prints winetricks.log, so read it directly.
     func installedComponents(_ b: Bottle) async -> Set<String> {
-        guard let wine, let tricks = wine.winetricks, b.isInitialized else { return [] }
-        let buffer = OutputBuffer()
-        await Shell.run(tricks, ["list-installed"], environment: env(b), onOutput: buffer.append)
-        let verbs = buffer.text.split(whereSeparator: \.isNewline)
+        guard b.isInitialized,
+              let text = try? String(contentsOf: b.url.appendingPathComponent("winetricks.log"), encoding: .utf8)
+        else { return [] }
+        let verbs = text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.range(of: #"^[a-z0-9][a-z0-9_\-]*$"#, options: .regularExpression) != nil }
         return Set(verbs)
@@ -314,43 +355,187 @@ final class BottleStore: ObservableObject {
 
     @discardableResult
     func install(_ verb: String, in b: Bottle, keepBusy: Bool = false) async -> Bool {
-        guard let wine, let tricks = wine.winetricks else { return false }
-        if !keepBusy { busy[b.id] = String(localized: "Installing \(verb)…") }
-        start(b, "winetricks \(verb)")
+        await install([verb], in: b, keepBusy: keepBusy).isEmpty && !cancelled.contains(b.id)
+    }
+
+    /// Installs several Winetricks verbs in a single run (one Wine start instead of one per verb).
+    /// Returns the verbs that did not get installed.
+    @discardableResult
+    func install(_ verbs: [String], in b: Bottle, keepBusy: Bool = false) async -> [String] {
+        guard let wine, let tricks = wine.winetricks, !verbs.isEmpty else { return verbs }
+        let label = { (verb: String) -> String in
+            if let i = verbs.firstIndex(of: verb), verbs.count > 1 {
+                return String(localized: "Installing \(verb) (\(i + 1) of \(verbs.count))…")
+            }
+            return String(localized: "Installing \(verb)…")
+        }
+        busy[b.id] = label(verbs[0])
+        start(b, "winetricks \(verbs.joined(separator: " "))")
         // The .NET installers precompile their libraries with ngen.exe / mscorsvw.exe, which spin
         // forever under Wine. Precompiling is only an optimisation, so stop those processes as they appear.
-        let usesDotNet = verb.hasPrefix("dotnet") || verb.hasPrefix("xna")
         var watchdog: Task<Void, Never>?
-        if usesDotNet {
+        if verbs.contains(where: { $0.hasPrefix("dotnet") || $0.hasPrefix("xna") }) {
             logLine(String(localized: "Skipping .NET precompilation, which hangs under Wine."))
             let prefix = b.url.path
             watchdog = Task.detached {
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(4))
+                    try? await Task.sleep(for: .seconds(2))
                     DotNetPrecompile.stop(inPrefix: prefix)
                 }
             }
         }
-        let code = await Shell.run(tricks, ["-q", verb], environment: env(b),
+        let before = await installedComponents(b)
+        let code = await Shell.run(tricks, ["-q"] + verbs, environment: env(b),
                                    onStart: { process in self.running[b.id] = process },
-                                   onOutput: appendLog)
+                                   onOutput: { text in
+                                       self.appendLog(text)
+                                       // "Executing load_<verb>" marks the start of each verb.
+                                       if let r = text.range(of: #"Executing load_([a-z0-9_]+)"#, options: .regularExpression) {
+                                           let verb = String(text[r].dropFirst("Executing load_".count))
+                                           self.busy[b.id] = label(verb)
+                                       }
+                                   })
         watchdog?.cancel()
         running[b.id] = nil
-        await Shell.run(wine.wineserver, ["-w"], environment: env(b), onOutput: appendLog)
-        // Some Winetricks verbs switch the Windows version and do not switch it back if they fail.
-        let version = (bottle(b.id) ?? b).config.windowsVersion.rawValue
-        await Shell.run(wine.wine, ["winecfg", "-v", version], environment: env(b), onOutput: appendLog)
+        busy[b.id] = String(localized: "Finishing…")
+        await finishWineSession(b)
         if !keepBusy { busy[b.id] = nil }
+
+        let now = await installedComponents(b)
+        let failed = verbs.filter { !now.contains($0) && !before.contains($0) }
         if cancelled.contains(b.id) {
             if !keepBusy { cancelled.remove(b.id) }
-            return false
+            return failed
         }
-        if code == 0 {
-            done(b, String(localized: "\(verb) installed."))
-        } else {
-            fail(b, String(localized: "\(verb) failed (code \(Int(code))). Check the log."))
+        for verb in verbs where !failed.contains(verb) { done(b, String(localized: "\(verb) installed.")) }
+        if !failed.isEmpty {
+            fail(b, String(localized: "\(failed.joined(separator: ", ")) failed (code \(Int(code))). Check the log."))
         }
-        return code == 0
+        return failed
+    }
+
+    /// Installs requirements from the installers bundled in the folder. Installers identical to Winetricks'
+    /// downloads go to its cache (Winetricks then installs them without downloading); Visual C++, DirectX and
+    /// OpenAL builds are installed directly. Returns the verbs Winetricks still has to install.
+    private func installBundled(_ bundled: [String: [URL]], verbs: [String], in b: Bottle) async -> (remaining: [String], ranDirectly: Bool) {
+        guard let wine, let tricks = wine.winetricks else { return (verbs, false) }
+        busy[b.id] = String(localized: "Checking the folder's installers…")
+        let files = bundled.values.flatMap { $0 }
+        let seeded = await Task.detached { BundledInstallers.seedCache(with: files, winetricks: tricks) }.value
+        var remaining = verbs
+        var ranDirectly = false
+        for verb in verbs {
+            guard let installers = bundled[verb], !cancelled.contains(b.id) else { continue }
+            let official = installers.filter { seeded[$0] != nil }
+            if !official.isEmpty {
+                logLine(String(localized: "\(verb): using \(official.map(\.lastPathComponent).joined(separator: ", ")) from the folder (identical to Microsoft's, no download)."))
+                continue // Winetricks installs it from its cache
+            }
+            guard let direct = BundledInstallers.direct(verb: verb, files: installers) else {
+                logLine(String(localized: "\(verb): the folder's installer cannot be used directly; Winetricks will download it."))
+                continue
+            }
+            busy[b.id] = String(localized: "Installing \(verb) from the folder…")
+            start(b, String(localized: "\(verb) from the folder"))
+            ranDirectly = true
+            if await runDirect(direct, in: b) {
+                BundledInstallers.markInstalled(verb, in: b.url)
+                remaining.removeAll { $0 == verb }
+                done(b, String(localized: "\(verb) installed."))
+            } else if !cancelled.contains(b.id) {
+                logLine(String(localized: "\(verb): the folder's installer failed; Winetricks will install it."))
+            }
+        }
+        return (remaining, ranDirectly)
+    }
+
+    private func runDirect(_ direct: BundledInstallers.Direct, in b: Bottle) async -> Bool {
+        guard let wine else { return false }
+        let environment = env(b)
+        let win64 = FileManager.default.fileExists(atPath: b.driveC.appendingPathComponent("windows/syswow64").path)
+        let system32 = b.driveC.appendingPathComponent("windows/system32")
+        let dlls32 = win64 ? b.driveC.appendingPathComponent("windows/syswow64") : system32
+        func run(_ args: [String]) async -> Int32 {
+            await Shell.run(wine.wine, args, environment: environment,
+                            onStart: { process in self.running[b.id] = process }, onOutput: appendLog)
+        }
+        func overrides(_ dlls: [String], _ mode: String) async -> Bool {
+            guard let reg = BundledInstallers.writeOverrides(dlls, mode: mode, in: b.url) else { return false }
+            return await Shell.run(wine.wine, ["regedit", "/S", reg], environment: environment, onOutput: appendLog) == 0
+        }
+        defer { running[b.id] = nil }
+        switch direct {
+        case .vcredist(let verb, let installers):
+            var ok = false
+            for exe in installers where win64 || !BundledInstallers.is64Bit(exe) {
+                if cancelled.contains(b.id) { return false }
+                // 0 installed, 3010 installed (restart pending), 1638 a newer build is already there.
+                let code = await run([exe.path, "/q", "/norestart"])
+                if [0, 3010, 1638].contains(code) { ok = true } else {
+                    logLine(String(localized: "\(exe.lastPathComponent) ended with code \(Int(code))."))
+                }
+            }
+            return ok ? await overrides(BundledInstallers.vcOverrides(verb), "native,builtin") : false
+        case .directx(let cabs):
+            // What Winetricks' d3dx9 does, from the folder's cabinets: extract the DLLs and prefer them.
+            guard let cabextract = ["/opt/homebrew/bin/cabextract", "/usr/local/bin/cabextract"]
+                .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return false }
+            var extracted = 0
+            for cab in cabs {
+                let name = cab.lastPathComponent.lowercased()
+                let dest: URL
+                if name.contains("x64") { guard win64 else { continue }; dest = system32 } else { dest = dlls32 }
+                let code = await Shell.run(URL(fileURLWithPath: cabextract), ["-q", "-L", "-d", dest.path, "-F", "d3dx9*.dll", cab.path],
+                                           environment: environment, onOutput: appendLog)
+                if code == 0 { extracted += 1 }
+            }
+            return extracted > 0 ? await overrides(BundledInstallers.d3dx9Overrides, "native") : false
+        case .openal(let installer):
+            return await run([installer.path, "/silent"]) == 0
+        }
+    }
+
+    /// After Winetricks: turn off the .NET precompile services, wait briefly for Wine to exit
+    /// (services that never quit would otherwise block forever) and put the bottle's Windows
+    /// version back only if a verb changed it.
+    private func finishWineSession(_ b: Bottle) async {
+        guard let wine else { return }
+        let environment = env(b)
+        await disablePrecompileServices(b)
+        await Self.stopWine(wine, environment: environment, after: .seconds(5))
+        let wanted = (bottle(b.id) ?? b).config.windowsVersion
+        if WindowsVersion.current(in: b.url) != wanted {
+            await Shell.run(wine.wine, ["winecfg", "-v", wanted.rawValue], environment: environment, onOutput: appendLog)
+            await Self.stopWine(wine, environment: environment, after: .seconds(5))
+        }
+    }
+
+    /// The .NET precompile services never finish under Wine and keep every session busy: switch them off.
+    private func disablePrecompileServices(_ b: Bottle) async {
+        guard let wine, DotNetPrecompile.servicesEnabled(in: b.url) else { return }
+        for arch in ["32", "64"] {
+            await Shell.run(wine.wine, ["reg", "add", #"HKLM\System\CurrentControlSet\Services\clr_optimization_v4.0.30319_"# + arch,
+                                        "/v", "Start", "/t", "REG_DWORD", "/d", "4", "/f"],
+                            environment: env(b), onOutput: { _ in })
+        }
+        DotNetPrecompile.stop(inPrefix: b.url.path)
+    }
+
+    /// `wineserver -w`, but never longer than `timeout`: then everything left in the bottle is stopped.
+    static func stopWine(_ wine: WineEnvironment, environment: [String: String], after timeout: Duration) async {
+        let waiter = Task.detached {
+            await Shell.run(wine.wineserver, ["-w"], environment: environment, onOutput: { _ in })
+        }
+        let timer = Task.detached {
+            try? await Task.sleep(for: timeout)
+            return Task.isCancelled
+        }
+        // Whichever finishes first: if the timer does, kill the session (which also ends the waiter).
+        Task.detached { _ = await waiter.value; timer.cancel() }
+        if await timer.value == false {
+            await Shell.run(wine.wineserver, ["-k"], environment: environment, onOutput: { _ in })
+        }
+        _ = await waiter.value
     }
 }
 
@@ -361,6 +546,18 @@ enum DotNetPrecompile {
         guard let resolved = realpath(path, nil) else { return path }
         defer { free(resolved) }
         return String(cString: resolved)
+    }
+
+    /// True when the bottle's .NET precompile services are set to start with Wine. They never finish under
+    /// Wine, so they keep every Wine session (and anything waiting for it) alive forever.
+    static func servicesEnabled(in bottle: URL) -> Bool {
+        guard let reg = try? String(contentsOf: bottle.appendingPathComponent("system.reg"), encoding: .utf8) else { return false }
+        for arch in ["32", "64"] {
+            guard let header = reg.range(of: #"Services\\clr_optimization_v4.0.30319_"# + arch + "]") else { continue }
+            let body = reg[header.upperBound...].components(separatedBy: "\n\n").first ?? ""
+            if !body.contains(#""Start"=dword:00000004"#) { return true }
+        }
+        return false
     }
 
     static func stop(inPrefix rawPrefix: String) {
