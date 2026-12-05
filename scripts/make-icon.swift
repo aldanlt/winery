@@ -1,18 +1,113 @@
-// Draws the Barrica icon (1024×1024): a minimal glass barrel with a </> symbol.
+// Draws the Winery icon (1024×1024): a tilted white wine glass whose wine sloshes in a wave,
+// on a wine-coloured glass squircle.
 // Usage: swift scripts/make-icon.swift <output.png>
 import AppKit
 
 let out = CommandLine.arguments[1]
 let S = 1024.0
-let image = NSImage(size: NSSize(width: S, height: S))
-image.lockFocus()
-let ctx = NSGraphicsContext.current!.cgContext
 
 func rgb(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> NSColor {
     NSColor(calibratedRed: r / 255, green: g / 255, blue: b / 255, alpha: a)
 }
 
-// 1. Background squircle (macOS icon grid: 824 pt body, 100 pt margin).
+// MARK: Glass geometry
+
+let cx = S / 2
+let pivot = NSPoint(x: cx, y: 520)
+let tilt = -11.0 // degrees, leaning right
+
+func tilted(_ path: NSBezierPath) -> NSBezierPath {
+    let t = NSAffineTransform()
+    t.translateX(by: pivot.x, yBy: pivot.y)
+    t.rotate(byDegrees: tilt)
+    t.translateX(by: -pivot.x, yBy: -pivot.y)
+    let copy = path.copy() as! NSBezierPath
+    copy.transform(using: t as AffineTransform)
+    return copy
+}
+
+// Balloon bowl
+let bowlPath: NSBezierPath = {
+    let p = NSBezierPath()
+    p.move(to: NSPoint(x: cx - 148, y: 812))
+    p.curve(to: NSPoint(x: cx - 214, y: 640), controlPoint1: NSPoint(x: cx - 176, y: 770), controlPoint2: NSPoint(x: cx - 214, y: 712))
+    p.curve(to: NSPoint(x: cx, y: 448), controlPoint1: NSPoint(x: cx - 214, y: 532), controlPoint2: NSPoint(x: cx - 126, y: 448))
+    p.curve(to: NSPoint(x: cx + 214, y: 640), controlPoint1: NSPoint(x: cx + 126, y: 448), controlPoint2: NSPoint(x: cx + 214, y: 532))
+    p.curve(to: NSPoint(x: cx + 148, y: 812), controlPoint1: NSPoint(x: cx + 214, y: 712), controlPoint2: NSPoint(x: cx + 176, y: 770))
+    p.close()
+    return tilted(p)
+}()
+
+// Stem and foot
+let stemPath: NSBezierPath = {
+    let p = NSBezierPath()
+    p.move(to: NSPoint(x: cx - 52, y: 470))
+    p.curve(to: NSPoint(x: cx - 16, y: 392), controlPoint1: NSPoint(x: cx - 22, y: 452), controlPoint2: NSPoint(x: cx - 16, y: 420))
+    p.line(to: NSPoint(x: cx - 16, y: 292))
+    p.curve(to: NSPoint(x: cx - 66, y: 258), controlPoint1: NSPoint(x: cx - 16, y: 272), controlPoint2: NSPoint(x: cx - 40, y: 260))
+    p.line(to: NSPoint(x: cx + 66, y: 258))
+    p.curve(to: NSPoint(x: cx + 16, y: 292), controlPoint1: NSPoint(x: cx + 40, y: 260), controlPoint2: NSPoint(x: cx + 16, y: 272))
+    p.line(to: NSPoint(x: cx + 16, y: 392))
+    p.curve(to: NSPoint(x: cx + 52, y: 470), controlPoint1: NSPoint(x: cx + 16, y: 420), controlPoint2: NSPoint(x: cx + 22, y: 452))
+    p.close()
+    p.append(NSBezierPath(roundedRect: NSRect(x: cx - 156, y: 226, width: 312, height: 42), xRadius: 21, yRadius: 21))
+    return tilted(p)
+}()
+
+// The wine stays level while the glass leans: a wave across the canvas.
+let wineTop: NSBezierPath = {
+    let p = NSBezierPath()
+    p.move(to: NSPoint(x: cx - 320, y: 636))
+    p.curve(to: NSPoint(x: cx - 10, y: 640), controlPoint1: NSPoint(x: cx - 200, y: 700), controlPoint2: NSPoint(x: cx - 110, y: 590))
+    p.curve(to: NSPoint(x: cx + 320, y: 652), controlPoint1: NSPoint(x: cx + 100, y: 700), controlPoint2: NSPoint(x: cx + 200, y: 600))
+    p.line(to: NSPoint(x: cx + 320, y: 300))
+    p.line(to: NSPoint(x: cx - 320, y: 300))
+    p.close()
+    return p
+}()
+
+// MARK: Silhouette layer
+
+let silhouette = NSImage(size: NSSize(width: S, height: S))
+silhouette.lockFocus()
+let sctx = NSGraphicsContext.current!.cgContext
+NSColor.white.setFill()
+NSColor.white.setStroke()
+bowlPath.fill()
+stemPath.fill()
+
+// Cut the wine out of the bowl so the background colour shows through.
+sctx.saveGState()
+bowlPath.addClip()
+sctx.setBlendMode(.clear)
+wineTop.fill()
+sctx.restoreGState()
+
+// Glass wall around the wine.
+bowlPath.lineWidth = 30
+bowlPath.lineJoinStyle = .round
+bowlPath.stroke()
+
+// Glossy highlight on the upper left of the bowl.
+sctx.saveGState()
+sctx.setBlendMode(.clear)
+let shine = NSBezierPath()
+shine.move(to: NSPoint(x: cx - 120, y: 770))
+shine.curve(to: NSPoint(x: cx - 168, y: 676), controlPoint1: NSPoint(x: cx - 146, y: 748), controlPoint2: NSPoint(x: cx - 164, y: 714))
+let shineT = tilted(shine)
+shineT.lineWidth = 20
+shineT.lineCapStyle = .round
+shineT.stroke()
+sctx.restoreGState()
+
+silhouette.unlockFocus()
+
+// MARK: Icon
+
+let image = NSImage(size: NSSize(width: S, height: S))
+image.lockFocus()
+let ctx = NSGraphicsContext.current!.cgContext
+
 let body = NSRect(x: 100, y: 100, width: 824, height: 824)
 let squircle = NSBezierPath(roundedRect: body, xRadius: 186, yRadius: 186)
 ctx.saveGState()
@@ -23,116 +118,25 @@ ctx.restoreGState()
 
 ctx.saveGState()
 squircle.addClip()
-NSGradient(colors: [rgb(158, 36, 70), rgb(104, 18, 48), rgb(52, 8, 26)],
+NSGradient(colors: [rgb(178, 34, 74), rgb(112, 16, 50), rgb(52, 6, 28)],
            atLocations: [0, 0.55, 1], colorSpace: .deviceRGB)!.draw(in: body, angle: -90)
-// Soft light from the top left.
-NSGradient(colors: [NSColor.white.withAlphaComponent(0.22), NSColor.white.withAlphaComponent(0)])!
-    .draw(fromCenter: NSPoint(x: 330, y: 820), radius: 0, toCenter: NSPoint(x: 330, y: 820), radius: 560, options: [])
+// Warm glow behind the glass
+NSGradient(colors: [rgb(255, 120, 150, 0.30), rgb(255, 120, 150, 0)])!
+    .draw(fromCenter: NSPoint(x: cx, y: 600), radius: 0, toCenter: NSPoint(x: cx, y: 600), radius: 380, options: [])
+// Glass light from the top left
+NSGradient(colors: [NSColor.white.withAlphaComponent(0.18), NSColor.white.withAlphaComponent(0)])!
+    .draw(fromCenter: NSPoint(x: 300, y: 840), radius: 0, toCenter: NSPoint(x: 300, y: 840), radius: 520, options: [])
 ctx.restoreGState()
-// Thin glass rim around the squircle.
-NSColor.white.withAlphaComponent(0.18).setStroke()
+
+NSColor.white.withAlphaComponent(0.20).setStroke()
 let rim = NSBezierPath(roundedRect: body.insetBy(dx: 2, dy: 2), xRadius: 184, yRadius: 184)
 rim.lineWidth = 4
 rim.stroke()
 
-// 2. Barrel silhouette.
-let cx = S / 2
-let top = 790.0, bottom = 234.0
-let endHalf = 178.0      // half width at the lids
-let bellyHalf = 236.0    // half width at the middle
-let lidDepth = 46.0      // how round the lids look
-
-func barrelPath() -> NSBezierPath {
-    let p = NSBezierPath()
-    p.move(to: NSPoint(x: cx - endHalf, y: top))
-    p.curve(to: NSPoint(x: cx - endHalf, y: bottom),
-            controlPoint1: NSPoint(x: cx - bellyHalf - 26, y: top - 150),
-            controlPoint2: NSPoint(x: cx - bellyHalf - 26, y: bottom + 150))
-    p.curve(to: NSPoint(x: cx + endHalf, y: bottom),
-            controlPoint1: NSPoint(x: cx - endHalf + 40, y: bottom - lidDepth),
-            controlPoint2: NSPoint(x: cx + endHalf - 40, y: bottom - lidDepth))
-    p.curve(to: NSPoint(x: cx + endHalf, y: top),
-            controlPoint1: NSPoint(x: cx + bellyHalf + 26, y: bottom + 150),
-            controlPoint2: NSPoint(x: cx + bellyHalf + 26, y: top - 150))
-    p.curve(to: NSPoint(x: cx - endHalf, y: top),
-            controlPoint1: NSPoint(x: cx + endHalf - 40, y: top + lidDepth),
-            controlPoint2: NSPoint(x: cx - endHalf + 40, y: top + lidDepth))
-    p.close()
-    return p
-}
-
-let barrel = barrelPath()
-
-// Shadow under the barrel.
 ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -22), blur: 40, color: NSColor.black.withAlphaComponent(0.38).cgColor)
-NSColor.white.withAlphaComponent(0.10).setFill()
-barrel.fill()
+ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(28, 2, 12, 0.5).cgColor)
+silhouette.draw(in: NSRect(x: 0, y: 0, width: S, height: S))
 ctx.restoreGState()
-
-// Frosted glass body.
-ctx.saveGState()
-barrel.addClip()
-NSGradient(colors: [NSColor.white.withAlphaComponent(0.42), NSColor.white.withAlphaComponent(0.16),
-                    NSColor.white.withAlphaComponent(0.24)],
-           atLocations: [0, 0.6, 1], colorSpace: .deviceRGB)!
-    .draw(in: NSRect(x: cx - 280, y: bottom - 60, width: 560, height: top - bottom + 120), angle: -90)
-// Specular stripe on the left.
-let stripe = NSBezierPath(roundedRect: NSRect(x: cx - 170, y: bottom + 40, width: 46, height: top - bottom - 80),
-                          xRadius: 23, yRadius: 23)
-NSColor.white.withAlphaComponent(0.20).setFill()
-stripe.fill()
-// Staves: faint vertical lines that follow the belly.
-NSColor.white.withAlphaComponent(0.14).setStroke()
-for offset in [-0.55, 0.0, 0.55] {
-    let p = NSBezierPath()
-    let xTop = cx + offset * endHalf, xMid = cx + offset * bellyHalf
-    p.move(to: NSPoint(x: xTop, y: top + 10))
-    p.curve(to: NSPoint(x: xTop, y: bottom - 10),
-            controlPoint1: NSPoint(x: xMid + offset * 30, y: top - 150),
-            controlPoint2: NSPoint(x: xMid + offset * 30, y: bottom + 150))
-    p.lineWidth = 3
-    p.stroke()
-}
-// Hoops.
-for y in [top - 70.0, bottom + 70.0] {
-    let half = endHalf + 34
-    let hoop = NSBezierPath()
-    hoop.move(to: NSPoint(x: cx - half - 20, y: y))
-    hoop.curve(to: NSPoint(x: cx + half + 20, y: y),
-               controlPoint1: NSPoint(x: cx - half * 0.5, y: y - 30),
-               controlPoint2: NSPoint(x: cx + half * 0.5, y: y - 30))
-    hoop.lineWidth = 16
-    NSColor.white.withAlphaComponent(0.40).setStroke()
-    hoop.stroke()
-}
-ctx.restoreGState()
-
-// Top lid (slightly brighter ellipse).
-let lid = NSBezierPath(ovalIn: NSRect(x: cx - endHalf, y: top - lidDepth * 0.95, width: endHalf * 2, height: lidDepth * 1.9))
-NSColor.white.withAlphaComponent(0.20).setFill()
-lid.fill()
-NSColor.white.withAlphaComponent(0.55).setStroke()
-lid.lineWidth = 4
-lid.stroke()
-
-// Glass edge.
-NSColor.white.withAlphaComponent(0.62).setStroke()
-barrel.lineWidth = 5
-barrel.stroke()
-
-// 3. </> symbol.
-let config = NSImage.SymbolConfiguration(pointSize: 150, weight: .semibold)
-    .applying(.init(paletteColors: [.white]))
-if let symbol = NSImage(systemSymbolName: "chevron.left.forwardslash.chevron.right", accessibilityDescription: nil)?
-    .withSymbolConfiguration(config) {
-    let s = symbol.size
-    let rect = NSRect(x: cx - s.width / 2, y: (top + bottom) / 2 - s.height / 2 - 6, width: s.width, height: s.height)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 14, color: rgb(60, 6, 24, 0.55).cgColor)
-    symbol.draw(in: rect)
-    ctx.restoreGState()
-}
 
 image.unlockFocus()
 let rep = NSBitmapImageRep(data: image.tiffRepresentation!)!

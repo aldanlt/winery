@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Barrica icon"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="Winery icon"></p>
 
-<h1 align="center">Barrica</h1>
+<h1 align="center">Winery</h1>
 
 <p align="center">Run Windows programs on your Mac with the official <a href="https://www.winehq.org/">WineHQ</a> Wine, through a native Liquid Glass interface.</p>
 
@@ -8,18 +8,18 @@
 
 ---
 
-Barrica keeps your Windows programs in **bottles**: isolated Windows environments, each with its own programs and requirements. Add a program folder and Barrica finds its main executable, installs what it needs (Visual C++, .NET, DirectX…) and leaves it ready to open with one click.
+Winery keeps your Windows programs in **bottles**: isolated Windows environments, each with its own programs and requirements. Add a program folder and Winery finds its main executable, installs what it needs (Visual C++, .NET, DirectX…) and leaves it ready to open with one click.
 
 ## Features
 
 - **Bottles:** create as many isolated Windows environments as you like, each with its own Windows version (XP to Windows 11). Rename them, switch their version or move them to the Trash.
-- **Add Folder:** choose or drop a program folder and Barrica will:
+- **Add Folder:** choose or drop a program folder and Winery will:
   - find the main executable (it recognises Unity and Unreal layouts and skips uninstallers, crash handlers and setup files);
   - detect its requirements from the DLLs it imports, the redistributable installers it ships with and its .NET configuration;
   - install them with Winetricks, from the official sources, without running the installers bundled in the folder;
   - pin the program so it opens with one click. You can also copy the folder into the bottle.
-- **Open files:** use **Open File…**, drop files on the window or the Dock icon, or pick **Open With → Barrica** in Finder. Works with `.exe`, `.msi`, `.bat` and `.lnk`.
-- **Requirements:** install Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, Microsoft fonts or any other [Winetricks](https://github.com/Winetricks/winetricks) component with one click, and see what is already installed.
+- **Open files:** use **Open File…**, drop files on the window or the Dock icon, or pick **Open With → Winery** in Finder. Works with `.exe`, `.msi`, `.bat` and `.lnk`.
+- **Requirements:** install Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, Microsoft fonts or any other [Winetricks](https://github.com/Winetricks/winetricks) component with one click, and see what is already installed. Installs can be stopped at any time, and .NET installs skip the precompilation step that hangs under Wine.
 - **Programs:** pinned programs plus the Start Menu shortcuts that installers create in the bottle.
 - **Tools:** Wine configuration, Registry Editor, Command Prompt, File Explorer, Task Manager, Add or Remove Programs, Drive C: in Finder, and force-quit for every process in a bottle.
 - **Log:** live Wine and Winetricks output, with a detailed mode for troubleshooting.
@@ -46,23 +46,23 @@ Barrica keeps your Windows programs in **bottles**: isolated Windows environment
    brew install winetricks
    ```
 
-## Install Barrica
+## Install Winery
 
-Download `Barrica.zip` from [Releases](../../releases), unzip it and move `Barrica.app` to `/Applications`.
+Download `Winery.zip` from [Releases](../../releases), unzip it and move `Winery.app` to `/Applications`.
 
-Barrica is not notarized. The first time, right-click the app and choose **Open**, or go to **System Settings → Privacy & Security → Open Anyway**.
+Winery is not notarized. The first time, right-click the app and choose **Open**, or go to **System Settings → Privacy & Security → Open Anyway**.
 
 ### Build from source
 
 You need Xcode or the Command Line Tools (Swift 5.10 or later; the Liquid Glass look needs the macOS 26 SDK).
 
 ```bash
-git clone https://github.com/aldanlt/barrica.git
-cd barrica
+git clone https://github.com/aldanlt/winery.git
+cd winery
 ./build.sh
 ```
 
-The app is written to `build/Barrica.app`.
+The app is written to `build/Winery.app`.
 
 ## How to use it
 
@@ -72,12 +72,12 @@ The app is written to `build/Barrica.app`.
 
 You can also install a program with **Open File…** and its installer; it will show up under **Installed (Start Menu)**.
 
-Bottles live in `~/Library/Application Support/Barrica/Bottles`. Each one is a regular `WINEPREFIX`, so you can also use it with Wine from Terminal.
+Bottles live in `~/Library/Application Support/Winery/Bottles`. Each one is a regular `WINEPREFIX`, so you can also use it with Wine from Terminal.
 
 To see what Add Folder would detect without opening the interface:
 
 ```bash
-/Applications/Barrica.app/Contents/MacOS/Barrica --analyze "/path/to/folder"
+/Applications/Winery.app/Contents/MacOS/Winery --analyze "/path/to/folder"
 ```
 
 ## Translations
@@ -86,8 +86,8 @@ English is the source language. Translations live in `Resources/<language>.lproj
 
 ## Security
 
-Programs you open with Wine run with your permissions and can read and write your home folder. Only open programs from sources you trust. Barrica turns off `winemenubuilder` so Wine does not create shortcuts or file associations outside the bottle, and it never runs the redistributable installers bundled in a folder.
+Programs you open with Wine run with your permissions and can read and write your home folder. Only open programs from sources you trust. Winery turns off `winemenubuilder` so Wine does not create shortcuts or file associations outside the bottle, and it never runs the redistributable installers bundled in a folder.
 
 ## License
 
-[MIT](LICENSE). Barrica is not affiliated with WineHQ, CodeWeavers, Whisky or Microsoft.
+[MIT](LICENSE). Winery is not affiliated with WineHQ, CodeWeavers, Whisky or Microsoft.

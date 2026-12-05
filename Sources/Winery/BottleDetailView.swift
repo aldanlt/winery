@@ -47,8 +47,8 @@ struct BottleDetailView: View {
             .overlay {
                 if dropTargeted {
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(Color.barrica, style: StrokeStyle(lineWidth: 3, dash: [10]))
-                        .background(Color.barrica.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .strokeBorder(Color.winery, style: StrokeStyle(lineWidth: 3, dash: [10]))
+                        .background(Color.winery.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .overlay(
                             Text("Drop to open in “\(b.config.name)”")
                                 .font(.title3.bold())
@@ -90,9 +90,9 @@ struct BottleHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "cylinder.split.1x2.fill")
+                Image(systemName: "wineglass.fill")
                     .font(.system(size: 26))
-                    .foregroundStyle(Color.barrica.gradient)
+                    .foregroundStyle(Color.winery.gradient)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(bottle.config.name).font(.title.bold())
@@ -106,6 +106,11 @@ struct BottleHeader: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(busy).foregroundStyle(.secondary).lineLimit(1)
+                        if store.canCancel(bottle) {
+                            Button { store.cancelInstall(bottle) } label: { Image(systemName: "xmark.circle.fill") }
+                                .buttonStyle(.borderless)
+                                .help("Stop the install")
+                        }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .glassCard(cornerRadius: 12)
@@ -416,7 +421,7 @@ struct AddFolderView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(systemName: "folder.fill").font(.system(size: 30)).foregroundStyle(Color.barrica.gradient)
+                Image(systemName: "folder.fill").font(.system(size: 30)).foregroundStyle(Color.winery.gradient)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Add Folder to “\(bottle.config.name)”").font(.title2.bold())
                     Text(folder.path).font(.caption).foregroundStyle(.secondary)
@@ -450,10 +455,16 @@ struct AddFolderView: View {
                                         Text(r.verb).font(.caption.monospaced()).foregroundStyle(.tertiary)
                                         if installed.contains(r.verb) {
                                             Text("Already installed").font(.caption).foregroundStyle(.green)
+                                        } else if !r.recommended {
+                                            Text("Optional").font(.caption).foregroundStyle(.orange)
                                         }
                                     }
                                     Text(r.reasons.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    if !r.recommended && !installed.contains(r.verb) {
+                                        Text("Only its installer is included. Most programs do not need it, and it takes a long time to install.")
+                                            .font(.caption).foregroundStyle(.tertiary)
+                                    }
                                 }
                             }
                             .disabled(installed.contains(r.verb))
@@ -461,7 +472,7 @@ struct AddFolderView: View {
                     } header: {
                         Text("Requirements")
                     } footer: {
-                        Text("Barrica does not run the installers bundled in the folder: it installs the official versions with Winetricks.")
+                        Text("Winery does not run the installers bundled in the folder: it installs the official versions with Winetricks.")
                     }
                     Section {
                         Toggle("Copy the folder into the bottle (C:\\Games)", isOn: $copyIntoBottle)
@@ -496,7 +507,7 @@ struct AddFolderView: View {
             let target = folder
             let result = await Task.detached { FolderAnalyzer.analyze(target) }.value
             main = result.main
-            selected = Set(result.requirements.map(\.verb))
+            selected = Set(result.requirements.filter(\.recommended).map(\.verb))
             analysis = result
             // Winetricks takes a few seconds to answer; show the analysis first.
             installed = await store.installedComponents(bottle)

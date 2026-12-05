@@ -4,6 +4,8 @@ import Foundation
 struct DetectedRequirement: Identifiable, Hashable, Sendable {
     let verb: String
     var reasons: [String]
+    /// False when the only evidence is a bundled installer for something big and rarely needed (.NET, XNA).
+    var recommended: Bool
     var id: String { verb }
     var name: String {
         Catalog.groups.flatMap(\.items).first { $0.verb == verb }?.name ?? verb
@@ -98,8 +100,10 @@ enum FolderAnalyzer {
 
         // 2. Requirements
         var found: [String: [String]] = [:]
-        func add(_ verb: String, _ reason: String) {
+        var strong: Set<String> = []
+        func add(_ verb: String, _ reason: String, strongEvidence: Bool = true) {
             if !(found[verb]?.contains(reason) ?? false) { found[verb, default: []].append(reason) }
+            if strongEvidence { strong.insert(verb) }
         }
 
         // 2a. Bundled redistributable installers (by file name).
@@ -108,7 +112,12 @@ enum FolderAnalyzer {
             guard ext == "exe" || ext == "msi" else { continue }
             let name = f.url.lastPathComponent.lowercased()
             let label = String(localized: "Includes \(f.url.lastPathComponent)")
-            for verb in verbs(forInstaller: name) { add(verb, label) }
+            for verb in verbs(forInstaller: name) {
+                // Repacks often ship the same generic redistributables with every program.
+                // .NET and XNA are big, slow to install under Wine and rarely needed, so they stay optional.
+                let heavy = verb.hasPrefix("dotnet") || verb.hasPrefix("xna")
+                add(verb, label, strongEvidence: !heavy)
+            }
         }
 
         // 2b. DLLs imported by the main executable and its sibling DLLs that are not bundled.
@@ -156,10 +165,13 @@ enum FolderAnalyzer {
         }
 
         // dotnet48 already covers dotnet40.
-        if found["dotnet48"] != nil, let r = found.removeValue(forKey: "dotnet40") { found["dotnet48"]! += r }
+        if found["dotnet48"] != nil, let r = found.removeValue(forKey: "dotnet40") {
+            found["dotnet48"]! += r
+            if strong.contains("dotnet40") { strong.insert("dotnet48") }
+        }
 
         let order = Catalog.groups.flatMap(\.items).map(\.verb)
-        let requirements = found.map { DetectedRequirement(verb: $0.key, reasons: $0.value) }
+        let requirements = found.map { DetectedRequirement(verb: $0.key, reasons: $0.value, recommended: strong.contains($0.key)) }
             .sorted { (order.firstIndex(of: $0.verb) ?? 99, $0.verb) < (order.firstIndex(of: $1.verb) ?? 99, $1.verb) }
         return FolderAnalysis(folder: folder, candidates: candidates, requirements: requirements)
     }

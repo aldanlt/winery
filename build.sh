@@ -1,14 +1,14 @@
 #!/bin/zsh
-# Builds Barrica and packages it as build/Barrica.app
+# Builds Winery and packages it as build/Winery.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release
 
-APP=build/Barrica.app
+APP=build/Winery.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Barrica "$APP/Contents/MacOS/Barrica"
+cp .build/release/Winery "$APP/Contents/MacOS/Winery"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/"
 

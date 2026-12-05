@@ -2,12 +2,12 @@ import AppKit
 import SwiftUI
 
 @main
-struct BarricaApp: App {
+struct WineryApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = BottleStore.shared
 
     init() {
-        // `Barrica --analyze <folder>` prints what "Add Folder" would detect, without opening the UI.
+        // `Winery --analyze <folder>` prints what "Add Folder" would detect, without opening the UI.
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--analyze"), i + 1 < args.count {
             let analysis = FolderAnalyzer.analyze(URL(fileURLWithPath: args[i + 1]))
@@ -23,7 +23,7 @@ struct BarricaApp: App {
     }
 
     var body: some Scene {
-        Window("Barrica", id: "main") {
+        Window("Winery", id: "main") {
             ContentView()
                 .environmentObject(store)
                 .frame(minWidth: 900, minHeight: 600)
@@ -35,7 +35,7 @@ struct BarricaApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Files opened with "Open With → Barrica" or dropped on the Dock icon.
+    /// Files opened with "Open With → Winery" or dropped on the Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
         Task { @MainActor in BottleStore.shared.handleOpened(urls) }
     }

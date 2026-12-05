@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key><string>Barrica</string>
-	<key>CFBundleDisplayName</key><string>Barrica</string>
-	<key>CFBundleIdentifier</key><string>local.barrica.app</string>
-	<key>CFBundleExecutable</key><string>Barrica</string>
+	<key>CFBundleName</key><string>Winery</string>
+	<key>CFBundleDisplayName</key><string>Winery</string>
+	<key>CFBundleIdentifier</key><string>local.winery.app</string>
+	<key>CFBundleExecutable</key><string>Winery</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>1.0</string>
 	<key>CFBundleVersion</key><string>1</string>
@@ -25,9 +25,9 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.microsoft.windows-executable</string>
-				<string>local.barrica.msi</string>
-				<string>local.barrica.bat</string>
-				<string>local.barrica.lnk</string>
+				<string>local.winery.msi</string>
+				<string>local.winery.bat</string>
+				<string>local.winery.lnk</string>
 			</array>
 		</dict>
 		<dict>
@@ -41,19 +41,19 @@
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key><string>local.barrica.msi</string>
+			<key>UTTypeIdentifier</key><string>local.winery.msi</string>
 			<key>UTTypeDescription</key><string>Windows Installer</string>
 			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
 			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>msi</string></array></dict>
 		</dict>
 		<dict>
-			<key>UTTypeIdentifier</key><string>local.barrica.bat</string>
+			<key>UTTypeIdentifier</key><string>local.winery.bat</string>
 			<key>UTTypeDescription</key><string>Windows Batch Script</string>
 			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
 			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>bat</string><string>cmd</string></array></dict>
 		</dict>
 		<dict>
-			<key>UTTypeIdentifier</key><string>local.barrica.lnk</string>
+			<key>UTTypeIdentifier</key><string>local.winery.lnk</string>
 			<key>UTTypeDescription</key><string>Windows Shortcut</string>
 			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
 			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>lnk</string></array></dict>

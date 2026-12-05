@@ -13,8 +13,8 @@ struct ContentView: View {
                 Section("Bottles") {
                     ForEach(store.bottles) { b in
                         HStack(spacing: 10) {
-                            Image(systemName: "cylinder.split.1x2.fill")
-                                .foregroundStyle(Color.barrica.gradient)
+                            Image(systemName: "wineglass.fill")
+                                .foregroundStyle(Color.winery.gradient)
                             Text(b.config.name)
                             Spacer()
                             if store.busy[b.id] != nil { ProgressView().controlSize(.small) }
@@ -39,7 +39,7 @@ struct ContentView: View {
             }
         } detail: {
             ZStack {
-                BarricaBackdrop()
+                WineryBackdrop()
                 if store.wine == nil {
                     WineMissingView()
                 } else if let id = selection, store.bottle(id) != nil {
@@ -84,9 +84,9 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "cylinder.split.1x2")
+            Image(systemName: "wineglass")
                 .font(.system(size: 54, weight: .light))
-                .foregroundStyle(Color.barrica.gradient)
+                .foregroundStyle(Color.winery.gradient)
             Text("No bottle selected").font(.title2.bold())
             Text("A bottle is an isolated Windows where you install programs and their requirements.")
                 .multilineTextAlignment(.center)
@@ -110,7 +110,7 @@ struct WineMissingView: View {
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(.orange)
             Text("Wine was not found").font(.title2.bold())
-            Text("Barrica uses the official WineHQ build installed in /Applications (Wine Stable, Staging or Devel).")
+            Text("Winery uses the official WineHQ build installed in /Applications (Wine Stable, Staging or Devel).")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 360)
@@ -139,7 +139,7 @@ struct CreateBottleView: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
-            Text("It is stored in ~/Library/Application Support/Barrica/Bottles. The first setup takes a few seconds.")
+            Text("It is stored in ~/Library/Application Support/Winery/Bottles. The first setup takes a few seconds.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()

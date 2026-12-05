@@ -36,7 +36,7 @@ struct BottleConfig: Codable, Hashable {
 }
 
 /// A bottle is a folder used as a WINEPREFIX (an isolated "Windows"),
-/// with a barrica.json inside holding its name and pinned programs.
+/// with a winery.json inside holding its name and pinned programs.
 struct Bottle: Identifiable, Hashable {
     let url: URL
     var config: BottleConfig
@@ -45,10 +45,16 @@ struct Bottle: Identifiable, Hashable {
     var driveC: URL { url.appendingPathComponent("drive_c", isDirectory: true) }
     var isInitialized: Bool { FileManager.default.fileExists(atPath: url.appendingPathComponent("system.reg").path) }
 
-    static let configName = "barrica.json"
+    static let configName = "winery.json"
+    /// Name used before the app was renamed to Winery.
+    static let legacyConfigName = "barrica.json"
 
     static func load(from dir: URL) -> Bottle? {
         let file = dir.appendingPathComponent(configName)
+        let legacy = dir.appendingPathComponent(legacyConfigName)
+        if !FileManager.default.fileExists(atPath: file.path), FileManager.default.fileExists(atPath: legacy.path) {
+            try? FileManager.default.moveItem(at: legacy, to: file)
+        }
         guard let data = try? Data(contentsOf: file) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

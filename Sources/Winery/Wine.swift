@@ -55,6 +55,7 @@ enum Shell {
                     _ arguments: [String],
                     environment: [String: String],
                     directory: URL? = nil,
+                    onStart: ((Process) -> Void)? = nil,
                     onOutput: @escaping @MainActor (String) -> Void) async -> Int32 {
         await withCheckedContinuation { continuation in
             let process = Process()
@@ -84,6 +85,7 @@ enum Shell {
             }
             do {
                 try process.run()
+                onStart?(process)
             } catch {
                 reader.readabilityHandler = nil
                 let message = String(localized: "Could not start \(executable.lastPathComponent): \(error.localizedDescription)") + "\n"

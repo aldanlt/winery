@@ -19,11 +19,41 @@ final class BottleStore: ObservableObject {
     }
 
     let root: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Barrica/Bottles", isDirectory: true)
+        .appendingPathComponent("Winery/Bottles", isDirectory: true)
+
+    /// Running Winetricks process per bottle, so it can be stopped.
+    private var running: [String: Process] = [:]
+    private var cancelled: Set<String> = []
 
     init() {
+        Self.migrateFromBarrica()
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         reload()
+    }
+
+    /// The app used to be called Barrica: move its bottles over the first time Winery runs.
+    private static func migrateFromBarrica() {
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let old = support.appendingPathComponent("Barrica", isDirectory: true)
+        let new = support.appendingPathComponent("Winery", isDirectory: true)
+        if fm.fileExists(atPath: old.path) && !fm.fileExists(atPath: new.path) {
+            try? fm.moveItem(at: old, to: new)
+        }
+    }
+
+    func canCancel(_ b: Bottle) -> Bool { running[b.id] != nil }
+
+    /// Stops the install running in a bottle and everything Wine started for it.
+    func cancelInstall(_ b: Bottle) {
+        guard let process = running[b.id] else { return }
+        cancelled.insert(b.id)
+        process.terminate()
+        if let wine {
+            let environment = env(b)
+            Task { await Shell.run(wine.wineserver, ["-k"], environment: environment, onOutput: { _ in }) }
+        }
+        fail(b, String(localized: "Install stopped."))
     }
 
     func bottle(_ id: String) -> Bottle? { bottles.first { $0.id == id } }
@@ -226,12 +256,18 @@ final class BottleStore: ObservableObject {
             done(b, String(localized: "Copied to C:\\Games\\\(target.lastPathComponent)"))
         }
 
+        cancelled.remove(b.id)
         var failed: [String] = []
         for (i, verb) in verbs.enumerated() {
+            if cancelled.contains(b.id) { break }
             busy[b.id] = String(localized: "Installing \(verb) (\(i + 1) of \(verbs.count))…")
             if !(await install(verb, in: b, keepBusy: true)) { failed.append(verb) }
         }
         busy[b.id] = nil
+        if cancelled.contains(b.id) {
+            cancelled.remove(b.id)
+            return
+        }
 
         if let main {
             pin(main, in: b, name: title)
@@ -281,14 +317,83 @@ final class BottleStore: ObservableObject {
         guard let wine, let tricks = wine.winetricks else { return false }
         if !keepBusy { busy[b.id] = String(localized: "Installing \(verb)…") }
         start(b, "winetricks \(verb)")
-        let code = await Shell.run(tricks, ["-q", verb], environment: env(b), onOutput: appendLog)
+        // The .NET installers precompile their libraries with ngen.exe / mscorsvw.exe, which spin
+        // forever under Wine. Precompiling is only an optimisation, so stop those processes as they appear.
+        let usesDotNet = verb.hasPrefix("dotnet") || verb.hasPrefix("xna")
+        var watchdog: Task<Void, Never>?
+        if usesDotNet {
+            logLine(String(localized: "Skipping .NET precompilation, which hangs under Wine."))
+            let prefix = b.url.path
+            watchdog = Task.detached {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(4))
+                    DotNetPrecompile.stop(inPrefix: prefix)
+                }
+            }
+        }
+        let code = await Shell.run(tricks, ["-q", verb], environment: env(b),
+                                   onStart: { process in MainActor.assumeIsolated { self.running[b.id] = process } },
+                                   onOutput: appendLog)
+        watchdog?.cancel()
+        running[b.id] = nil
         await Shell.run(wine.wineserver, ["-w"], environment: env(b), onOutput: appendLog)
+        // Some Winetricks verbs switch the Windows version and do not switch it back if they fail.
+        let version = (bottle(b.id) ?? b).config.windowsVersion.rawValue
+        await Shell.run(wine.wine, ["winecfg", "-v", version], environment: env(b), onOutput: appendLog)
         if !keepBusy { busy[b.id] = nil }
+        if cancelled.contains(b.id) {
+            if !keepBusy { cancelled.remove(b.id) }
+            return false
+        }
         if code == 0 {
             done(b, String(localized: "\(verb) installed."))
         } else {
             fail(b, String(localized: "\(verb) failed (code \(Int(code))). Check the log."))
         }
         return code == 0
+    }
+}
+
+/// Finds the .NET precompile processes of one bottle and stops them.
+enum DotNetPrecompile {
+    /// The bottle path as the kernel reports it (realpath keeps /private, unlike resolvingSymlinksInPath).
+    static func canonical(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    static func stop(inPrefix rawPrefix: String) {
+        let prefix = canonical(rawPrefix)
+        let listing = capture("/bin/ps", ["-axo", "pid=,command="])
+        let pids = listing.split(whereSeparator: \.isNewline).compactMap { line -> String? in
+            let text = String(line)
+            guard text.range(of: #"\\(mscorsvw|ngen)\.exe"#, options: [.regularExpression, .caseInsensitive]) != nil
+            else { return nil }
+            return text.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init)
+        }
+        guard !pids.isEmpty else { return }
+        // Wine processes run with their working directory inside their bottle (drive_c/windows).
+        let cwd = capture("/usr/sbin/lsof", ["-a", "-d", "cwd", "-Fn", "-p", pids.joined(separator: ",")])
+        var pid: Int32?
+        for line in cwd.split(whereSeparator: \.isNewline) {
+            if line.hasPrefix("p") { pid = Int32(line.dropFirst()) }
+            else if line.hasPrefix("n"), let p = pid, String(line.dropFirst()).hasPrefix(prefix + "/") {
+                kill(p, SIGKILL)
+            }
+        }
+    }
+
+    private static func capture(_ path: String, _ args: [String]) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = args
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
     }
 }

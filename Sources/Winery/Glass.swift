@@ -14,9 +14,9 @@ extension View {
     @ViewBuilder
     func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26, *) {
-            if prominent { self.buttonStyle(.glassProminent).tint(.barrica) } else { self.buttonStyle(.glass) }
+            if prominent { self.buttonStyle(.glassProminent).tint(.winery) } else { self.buttonStyle(.glass) }
         } else {
-            if prominent { self.buttonStyle(.borderedProminent).tint(.barrica) } else { self.buttonStyle(.bordered) }
+            if prominent { self.buttonStyle(.borderedProminent).tint(.winery) } else { self.buttonStyle(.bordered) }
         }
     }
 }
@@ -36,7 +36,7 @@ struct GlassGroup<Content: View>: View {
 }
 
 /// Soft wine-coloured backdrop so the glass has something to refract.
-struct BarricaBackdrop: View {
+struct WineryBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -62,5 +62,5 @@ struct BarricaBackdrop: View {
 
 /// Accent colour used across the app.
 extension Color {
-    static let barrica = Color(red: 0.62, green: 0.14, blue: 0.27)
+    static let winery = Color(red: 0.62, green: 0.14, blue: 0.27)
 }
