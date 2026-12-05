@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>Barrica</string>
+	<key>CFBundleDisplayName</key><string>Barrica</string>
+	<key>CFBundleIdentifier</key><string>local.barrica.app</string>
+	<key>CFBundleExecutable</key><string>Barrica</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleDevelopmentRegion</key><string>es</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Programa de Windows</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.microsoft.windows-executable</string>
+				<string>local.barrica.msi</string>
+				<string>local.barrica.bat</string>
+				<string>local.barrica.lnk</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>local.barrica.msi</string>
+			<key>UTTypeDescription</key><string>Instalador de Windows</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>msi</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key><string>local.barrica.bat</string>
+			<key>UTTypeDescription</key><string>Script por lotes de Windows</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>bat</string><string>cmd</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key><string>local.barrica.lnk</string>
+			<key>UTTypeDescription</key><string>Acceso directo de Windows</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>lnk</string></array></dict>
+		</dict>
+	</array>
+</dict>
+</plist>
