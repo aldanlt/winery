@@ -40,7 +40,7 @@ struct BottleDetailView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .glassCard(cornerRadius: 22)
+                .contentCard(cornerRadius: 22)
             }
             .padding(20)
             .navigationTitle(b.config.name)

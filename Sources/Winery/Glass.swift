@@ -11,6 +11,12 @@ extension View {
         }
     }
 
+    /// A solid, wine-tinted panel for large content areas. Liquid Glass on a panel this big
+    /// refracts the controls above it (they show up blurred inside), so it is not glass.
+    func contentCard(cornerRadius: CGFloat = 22) -> some View {
+        modifier(ContentCard(cornerRadius: cornerRadius))
+    }
+
     @ViewBuilder
     func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -18,6 +24,21 @@ extension View {
         } else {
             if prominent { self.buttonStyle(.borderedProminent).tint(.winery) } else { self.buttonStyle(.bordered) }
         }
+    }
+}
+
+private struct ContentCard: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background(shape.fill(scheme == .dark
+                                   ? Color(red: 0.13, green: 0.06, blue: 0.09)
+                                   : Color(red: 0.99, green: 0.96, blue: 0.97)))
+            .overlay(shape.strokeBorder(Color.winery.opacity(scheme == .dark ? 0.35 : 0.18), lineWidth: 1))
+            .clipShape(shape)
     }
 }
 
