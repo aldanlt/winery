@@ -180,3 +180,6 @@
 "Change Icon" = "Cambiar icono";
 "%@ · %lld apps" = "%1$@ · %2$lld apps";
 "%@ · 1 app" = "%@ · 1 app";
+"Show Apps" = "Mostrar apps";
+"Hide Apps" = "Ocultar apps";
+"Open %@" = "Abrir %@";

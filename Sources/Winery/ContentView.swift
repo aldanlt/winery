@@ -6,6 +6,15 @@ struct ContentView: View {
     @State private var selection: String?
     @State private var showCreate = false
     @State private var toDelete: Bottle?
+    /// Bottles whose apps are unfolded in the sidebar (paths, one per line), kept between launches.
+    @AppStorage("expandedBottles") private var expandedStore = ""
+
+    private var expanded: Set<String> { Set(expandedStore.split(separator: "\n").map(String.init)) }
+    private func toggle(_ b: Bottle) {
+        var set = expanded
+        if set.contains(b.id) { set.remove(b.id) } else { set.insert(b.id) }
+        withAnimation(.snappy(duration: 0.2)) { expandedStore = set.sorted().joined(separator: "\n") }
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -24,6 +33,18 @@ struct ContentView: View {
                             }
                             Spacer()
                             if store.busy[b.id] != nil { ProgressView().controlSize(.small) }
+                            if !b.config.pinned.isEmpty {
+                                Button { toggle(b) } label: {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                        .rotationEffect(.degrees(expanded.contains(b.id) ? 90 : 0))
+                                        .frame(width: 22, height: 22)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(expanded.contains(b.id) ? "Hide Apps" : "Show Apps")
+                            }
                         }
                         .padding(.vertical, 5)
                         .tag(b.id)
@@ -31,6 +52,13 @@ struct ContentView: View {
                             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([b.url]) }
                             Divider()
                             Button("Delete…", role: .destructive) { toDelete = b }
+                        }
+
+                        // The bottle's apps, as shortcuts that open them (not selectable rows).
+                        if expanded.contains(b.id) {
+                            ForEach(b.config.pinned) { p in
+                                SidebarAppRow(program: p) { store.open(URL(fileURLWithPath: p.path), in: b) }
+                            }
                         }
                     }
                 }
@@ -215,5 +243,44 @@ struct OpenWithBottleView: View {
         .padding(22)
         .frame(width: 440)
         .onAppear { choice = preselected ?? store.bottles.first?.id }
+    }
+}
+
+/// A pinned program under its bottle in the sidebar: its icon and name; a click opens it.
+struct SidebarAppRow: View {
+    let program: PinnedProgram
+    let open: () -> Void
+    @State private var icon: NSImage?
+    @State private var hovering = false
+
+    private var exe: URL { URL(fileURLWithPath: program.path) }
+    private var missing: Bool { !FileManager.default.fileExists(atPath: program.path) }
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Group {
+                    if let icon { Image(nsImage: icon).resizable().interpolation(.high).scaledToFit() }
+                    else { Image(systemName: "app.dashed").resizable().scaledToFit().foregroundStyle(.secondary) }
+                }
+                .frame(width: 18, height: 18)
+                Text(program.name).font(.system(size: 12.5)).lineLimit(1)
+                    .foregroundStyle(missing ? .secondary : .primary)
+                Spacer(minLength: 0)
+                Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(.secondary)
+                    .opacity(hovering && !missing ? 1 : 0)
+            }
+            .padding(.leading, 40)
+            .padding(.vertical, 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(missing)
+        .onHover { hovering = $0 }
+        .help(missing ? String(localized: "\(program.name) (missing)") : String(localized: "Open \(program.name)"))
+        .task(id: program.path) {
+            let exe = exe
+            icon = await Task.detached { ProgramIcon.image(for: exe) }.value
+        }
     }
 }
