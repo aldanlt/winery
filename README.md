@@ -2,8 +2,7 @@
 
 <h1 align="center">Winery</h1>
 
-<p align="center"><b>Windows programs and games on your Mac, one click away.</b><br>
-Drop in a folder. Winery sets everything up and gives you a Mac app that just opens it.</p>
+<p align="center">Run Windows programs and games on macOS with Wine.</p>
 
 <p align="center">
   <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-7D1538?style=flat-square&logo=apple&logoColor=white">
@@ -21,32 +20,13 @@ Drop in a folder. Winery sets everything up and gives you a Mac app that just op
 
 ---
 
-## Why Winery
+## What it does
 
-<table>
-<tr>
-<td width="33%" valign="top">
+Winery is a Mac front end for the official [WineHQ](https://www.winehq.org/) Wine. Programs live in **bottles**: separate Windows installations, each with its own Windows version and components, kept apart from each other and from the rest of your Mac.
 
-### 📂 Drop a folder, done
-Winery finds the program, works out what it needs (Visual C++, .NET, DirectX…) and installs it all in one go.
+When you add a program's folder, Winery picks the main executable, works out which runtimes it depends on (Visual C++, .NET, DirectX, XNA…), installs them, copies the program into the bottle and creates a small Mac app for it, so it starts from Launchpad, the Dock or Spotlight like any other app.
 
-</td>
-<td width="33%" valign="top">
-
-### 🍷 Real Mac apps
-Every program gets its own app with its own icon, ready in Launchpad, the Dock and Spotlight.
-
-</td>
-<td width="33%" valign="top">
-
-### 🎮 Made for modern games
-DirectX 11 through Vulkan and Metal, plus mouse support for Unity 6 games, working out of the box.
-
-</td>
-</tr>
-</table>
-
-Winery runs on the official [WineHQ](https://www.winehq.org/) Wine and keeps each set of programs in its own **bottle**: an isolated Windows with its own version, programs and requirements. Nothing spills into the rest of your Mac.
+It also includes two things recent games need on macOS that Wine doesn't provide on its own: DXVK, for DirectX 10 and 11, and a fix for Unity 6 games that otherwise ignore mouse clicks.
 
 ## Quick start
 
@@ -74,6 +54,7 @@ Winery runs on the official [WineHQ](https://www.winehq.org/) Wine and keeps eac
 
 **Apps**
 - A grid with every program's own icon; one click opens it.
+- The same apps unfold under each bottle in the sidebar, to open them without going into the bottle.
 - Right-click to rename it, or to make or remove its Mac app.
 - Start Menu shortcuts created by installers show up too.
 

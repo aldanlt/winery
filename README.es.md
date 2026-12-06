@@ -2,8 +2,7 @@
 
 <h1 align="center">Winery</h1>
 
-<p align="center"><b>Programas y juegos de Windows en tu Mac, a un clic.</b><br>
-Suelta una carpeta. Winery lo prepara todo y te deja una app de Mac que simplemente lo abre.</p>
+<p align="center">Programas y juegos de Windows en macOS con Wine.</p>
 
 <p align="center">
   <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-7D1538?style=flat-square&logo=apple&logoColor=white">
@@ -21,32 +20,13 @@ Suelta una carpeta. Winery lo prepara todo y te deja una app de Mac que simpleme
 
 ---
 
-## Por qué Winery
+## Qué hace
 
-<table>
-<tr>
-<td width="33%" valign="top">
+Winery es una interfaz para Mac del Wine oficial de [WineHQ](https://www.winehq.org/). Los programas viven en **botellas**: instalaciones de Windows separadas, cada una con su versión de Windows y sus componentes, aisladas entre sí y del resto del Mac.
 
-### 📂 Suelta una carpeta y listo
-Winery encuentra el programa, averigua qué necesita (Visual C++, .NET, DirectX…) y lo instala todo de una vez.
+Cuando añades la carpeta de un programa, Winery elige el ejecutable principal, averigua de qué componentes depende (Visual C++, .NET, DirectX, XNA…), los instala, copia el programa a la botella y le crea una pequeña app de Mac, para que se abra desde el Launchpad, el Dock o Spotlight como cualquier otra app.
 
-</td>
-<td width="33%" valign="top">
-
-### 🍷 Apps de Mac de verdad
-Cada programa tiene su propia app con su icono, lista en el Launchpad, el Dock y Spotlight.
-
-</td>
-<td width="33%" valign="top">
-
-### 🎮 Hecho para juegos modernos
-DirectX 11 por Vulkan y Metal, y ratón en los juegos de Unity 6, funcionando desde el primer momento.
-
-</td>
-</tr>
-</table>
-
-Winery usa el Wine oficial de [WineHQ](https://www.winehq.org/) y guarda cada grupo de programas en su propia **botella**: un Windows aislado con su versión, sus programas y sus requisitos. Nada se mezcla con el resto de tu Mac.
+Además incluye dos cosas que los juegos recientes necesitan en macOS y que Wine no trae por sí solo: DXVK, para DirectX 10 y 11, y un arreglo para los juegos de Unity 6, que si no ignoran los clics del ratón.
 
 ## Empezar
 
@@ -74,6 +54,7 @@ Winery usa el Wine oficial de [WineHQ](https://www.winehq.org/) y guarda cada gr
 
 **Apps**
 - Una cuadrícula con el icono de cada programa; un clic y se abre.
+- Las mismas apps se despliegan bajo cada botella en la barra lateral, para abrirlas sin entrar en la botella.
 - Clic derecho para cambiarle el nombre o crear o quitar su app de Mac.
 - También aparecen los accesos del menú Inicio que crean los instaladores.
 
