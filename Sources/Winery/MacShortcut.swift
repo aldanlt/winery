@@ -8,7 +8,7 @@ enum MacShortcut {
     }
 
     /// Bumped whenever the launcher changes, so apps made by older versions are rebuilt.
-    static let version = 2
+    static let version = 3
 
     private static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
@@ -49,6 +49,7 @@ enum MacShortcut {
             let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             try plist.write(to: contents.appendingPathComponent("Info.plist"))
 
+            PointerFix.install(into: bottle.url)
             let launcher = macOS.appendingPathComponent("launcher")
             try script(name: name, exe: exe, bottle: bottle, wine: wine).write(to: launcher, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
@@ -101,6 +102,11 @@ enum MacShortcut {
     private static func script(name: String, exe: URL, bottle: Bottle, wine: WineEnvironment) -> String {
         let missingWine = String(localized: "Wine is not installed. Open Winery to set it up.")
         let missingFile = String(localized: "“\(name)” is no longer in its bottle. Open Winery to add it again.")
+        // Through winerylaunch.exe when the bottle has it, so pointer-input programs (Unity 6) get clicks.
+        var viaLauncher = ""
+        if let l = PointerFix.launcher(for: exe, in: bottle.url) {
+            viaLauncher = "[ -f \(quote(l.file.path)) ] && exec \"$WINE\" \(quote(l.windows)) \(quote(PointerFix.windowsPath(exe))) \"$@\"\n"
+        }
         return """
         #!/bin/sh
         # Made by Winery: opens \(name) with Wine in the bottle “\(bottle.config.name)”.
@@ -114,7 +120,7 @@ enum MacShortcut {
         [ -x "$WINE" ] || alert \(quote(missingWine))
         [ -f "$EXE" ] || alert \(quote(missingFile))
         cd "$(dirname "$EXE")" || exit 1
-        exec "$WINE" "$EXE" "$@"
+        \(viaLauncher)exec "$WINE" "$EXE" "$@"
 
         """
     }

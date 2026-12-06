@@ -61,6 +61,8 @@ final class BottleStore: ObservableObject {
     func reload() {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         bottles = dirs.compactMap(Bottle.load).sorted { $0.config.created < $1.config.created }
+        // Bottles made by older versions get the mouse fix for pointer-input programs too.
+        for b in bottles where b.isInitialized { PointerFix.install(into: b.url) }
         refreshMacApps()
     }
 
@@ -145,6 +147,7 @@ final class BottleStore: ObservableObject {
         await Shell.run(wine.wineserver, ["-w"], environment: env(b), onOutput: appendLog)
         busy[b.id] = nil
         if code == 0 && b.isInitialized {
+            PointerFix.install(into: b.url)
             done(b, String(localized: "Bottle ready."))
         } else {
             fail(b, String(localized: "The bottle was not set up correctly (code \(Int(code)))."))
@@ -220,7 +223,10 @@ final class BottleStore: ObservableObject {
         switch file.pathExtension.lowercased() {
         case "msi": args = ["msiexec", "/i", file.path]
         case "bat", "cmd": args = ["cmd", "/c", file.path]
-        case "exe", "com": args = [file.path]
+        case "exe", "com":
+            // Through winerylaunch.exe, so programs that read the mouse as a pointer (Unity 6) get clicks.
+            PointerFix.install(into: b.url)
+            args = PointerFix.arguments(for: file, in: b.url) ?? [file.path]
         default: args = ["start", "/unix", file.path]
         }
         launch(args, in: b, directory: file.deletingLastPathComponent(), title: file.lastPathComponent)

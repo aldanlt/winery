@@ -44,6 +44,16 @@ else
   cp -R .build/dxvk/x/x64 .build/dxvk/x/x32 Resources/dxvk/LICENSE "$APP/Contents/Resources/dxvk/"
 fi
 
+# Mouse clicks for pointer-input programs such as Unity 6 games (Native/, see PointerFix.swift).
+# Rebuilt with mingw-w64 when it is installed; otherwise the copies kept in Resources/native are used.
+if command -v x86_64-w64-mingw32-gcc >/dev/null && command -v i686-w64-mingw32-gcc >/dev/null; then
+  Native/build.sh "$PWD/Resources/native"
+else
+  echo "mingw-w64 not found: using the prebuilt files in Resources/native" >&2
+fi
+mkdir -p "$APP/Contents/Resources/native"
+cp -R Resources/native/x64 Resources/native/x32 "$APP/Contents/Resources/native/"
+
 codesign --force --sign - "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
 echo "Done: $APP"
