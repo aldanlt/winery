@@ -1,46 +1,111 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Icono de Winery"></p>
+<p align="center"><img src="docs/icon.png" width="140" alt="Icono de Winery"></p>
 
 <h1 align="center">Winery</h1>
 
-<p align="center">Abre programas de Windows en tu Mac con el Wine oficial de <a href="https://www.winehq.org/">WineHQ</a>, desde una interfaz nativa con estilo Liquid Glass.</p>
+<p align="center"><b>Programas y juegos de Windows en tu Mac, a un clic.</b><br>
+Suelta una carpeta. Winery lo prepara todo y te deja una app de Mac que simplemente lo abre.</p>
 
-<p align="center"><a href="README.md">English</a> · <b>Español</b></p>
+<p align="center">
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-7D1538?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Apple silicon e Intel" src="https://img.shields.io/badge/Apple%20silicon%20e%20Intel-compatible-7D1538?style=flat-square">
+  <img alt="Liquid Glass" src="https://img.shields.io/badge/dise%C3%B1o-Liquid%20Glass-E3C7D0?style=flat-square">
+  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-555?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="../../releases"><b>Descargar</b></a> ·
+  <a href="#empezar">Empezar</a> ·
+  <a href="#funciones">Funciones</a> ·
+  <a href="README.md">English</a>
+</p>
 
 ---
 
-Winery guarda tus programas de Windows en **botellas**: Windows aislados, cada uno con sus programas y requisitos. Mete la carpeta de un programa y Winery instala el programa y todo lo que necesita (Visual C++, .NET, DirectX…) en una botella, y te deja un icono de app que lo abre con un clic, desde Winery o directamente desde el Launchpad, el Dock o Spotlight.
+## Por qué Winery
 
-## Qué hace
+<table>
+<tr>
+<td width="33%" valign="top">
 
-- **Botellas:** crea todos los Windows aislados que quieras, cada uno con su versión (de XP a Windows 11). Puedes renombrarlas, cambiar la versión o mandarlas a la Papelera.
-- **Añadir carpeta:** elige o arrastra la carpeta de un programa y Winery:
-  - encuentra el ejecutable principal (reconoce juegos de Unity y Unreal y descarta desinstaladores, crash handlers e instaladores);
-  - detecta sus requisitos por las DLL que importa, los instaladores de requisitos que trae y su configuración de .NET;
-  - los instala de una vez. Si la carpeta trae sus propios instaladores, Winery los usa: las copias idénticas a las de Microsoft (comprobadas por SHA-256) pasan por Winetricks sin descargar nada, y las de Visual C++, DirectX y OpenAL se instalan directamente con los mismos ajustes que aplica Winetricks. El resto se descarga con Winetricks;
-  - instala el programa en la botella (`C:\Games`) y lo añade a las apps de la botella;
-  - crea una **app de Mac** en `~/Applications/Winery`, con el icono del programa, para abrirlo desde el Launchpad, el Dock o Spotlight.
-- **Abrir archivos:** con **Abrir archivo…**, arrastrándolos a la ventana o al icono del Dock, o con **Abrir con → Winery** en el Finder. Admite `.exe`, `.msi`, `.bat` y `.lnk`.
-- **Requisitos:** instala Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, fuentes de Microsoft o cualquier otro componente de [Winetricks](https://github.com/Winetricks/winetricks) con un clic, y muestra lo que ya está instalado. Puedes detener una instalación en cualquier momento, y las de .NET se saltan la precompilación que se cuelga en Wine.
-- **DirectX 11:** las botellas pueden ejecutar DirectX 10/11 por Vulkan con [DXVK-macOS](https://github.com/Gcenx/DXVK-macOS), sobre Metal mediante MoltenVK. El Direct3D propio de Wine no puede crear dispositivos DirectX 11 en macOS, así que la mayoría de juegos recientes (Unity, Unreal…) lo necesitan. Viene activado en las botellas nuevas y se cambia en **Herramientas**. DXVK va incluido en Winery (licencia zlib).
-- **Ratón en juegos de Unity 6:** Unity 6 y otros programas leen el ratón como «puntero» (`EnableMouseInPointer`), algo que Wine no admite ([bug 53847](https://bugs.winehq.org/show_bug.cgi?id=53847)): el cursor se mueve pero los clics se ignoran. Winery abre los programas con un pequeño lanzador (`winerylaunch.exe`) que carga `winerypointer.dll`, que convierte el ratón en entrada de puntero como hace Windows. Los programas que no lo piden no notan nada. El código está en `Native/`; `build.sh` lo recompila si mingw-w64 está instalado (`brew install mingw-w64`).
-- **Apps:** cada botella tiene una cuadrícula de apps con el icono de cada programa; un clic y se abre. Con clic derecho las renombras o creas y quitas su app de Mac. Los nombres no se repiten, y si añades la misma carpeta otra vez se reutiliza el programa en lugar de duplicarlo. Los accesos del menú Inicio que crean los instaladores también aparecen ahí.
-- **Herramientas:** configuración de Wine, editor del registro, consola, explorador, administrador de tareas, desinstalar programas, disco C: en el Finder y cerrar a la fuerza todos los procesos de una botella.
-- **Registro:** salida de Wine y Winetricks en directo, con modo detallado para diagnosticar problemas.
-- Diseño **Liquid Glass** en macOS 26, y materiales translúcidos en versiones anteriores.
-- **En inglés y en español**, según el idioma del sistema.
+### 📂 Suelta una carpeta y listo
+Winery encuentra el programa, averigua qué necesita (Visual C++, .NET, DirectX…) y lo instala todo de una vez.
+
+</td>
+<td width="33%" valign="top">
+
+### 🍷 Apps de Mac de verdad
+Cada programa tiene su propia app con su icono, lista en el Launchpad, el Dock y Spotlight.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎮 Hecho para juegos modernos
+DirectX 11 por Vulkan y Metal, y ratón en los juegos de Unity 6, funcionando desde el primer momento.
+
+</td>
+</tr>
+</table>
+
+Winery usa el Wine oficial de [WineHQ](https://www.winehq.org/) y guarda cada grupo de programas en su propia **botella**: un Windows aislado con su versión, sus programas y sus requisitos. Nada se mezcla con el resto de tu Mac.
+
+## Empezar
+
+1. **Instala Wine y Winetricks** (una sola vez, [mira abajo](#requisitos)).
+2. **Descarga Winery** desde [Releases](../../releases) y muévelo a `/Aplicaciones`.
+3. **Crea una botella** con **+**, por ejemplo «Juegos» con Windows 10.
+4. **Añadir carpeta…** y elige la carpeta del programa (o suéltala en la ventana). Revisa lo que ha encontrado Winery y pulsa **Dejar listo**.
+5. **A jugar.** Ábrelo desde la botella o desde su nueva app en el Launchpad.
+
+> [!TIP]
+> ¿Ya tienes un instalador? Ábrelo con **Abrir archivo…**. Lo que instale aparece en **Instalados (menú Inicio)**.
+
+## Funciones
+
+**Botellas**
+- Tantos Windows aislados como quieras, de Windows XP a Windows 11.
+- Elige un icono y un color para cada una, para distinguir de un vistazo juegos, trabajo y herramientas.
+- Cámbiales el nombre o la versión de Windows, o envíalas a la Papelera.
+
+**Añadir carpeta**
+- Encuentra el ejecutable principal, también en juegos de Unity y Unreal, y descarta desinstaladores, gestores de errores e instaladores.
+- Detecta los requisitos por las DLL que usa el programa, los instaladores que trae y su configuración de .NET.
+- Lo instala todo en un paso, aprovechando los instaladores de la carpeta cuando son los de Microsoft, así que nada se descarga dos veces.
+- Copia el programa a la botella y le crea una app de Mac en `~/Aplicaciones/Winery`.
+
+**Apps**
+- Una cuadrícula con el icono de cada programa; un clic y se abre.
+- Clic derecho para cambiarle el nombre o crear o quitar su app de Mac.
+- También aparecen los accesos del menú Inicio que crean los instaladores.
+
+**Juegos**
+- **DirectX 10/11** con [DXVK-macOS](https://github.com/Gcenx/DXVK-macOS) y MoltenVK, activado en las botellas nuevas.
+- **Clics de ratón en juegos de Unity 6**, que Wine por sí solo ignora.
+
+**Requisitos**
+- Visual C++, .NET, DirectX, XNA, OpenAL, PhysX, fuentes de Microsoft o cualquier componente de [Winetricks](https://github.com/Winetricks/winetricks) con un clic.
+- Muestra lo que ya está instalado, y cualquier instalación se puede parar.
+
+**Y además**
+- Abre archivos `.exe`, `.msi`, `.bat` y `.lnk` con **Abrir archivo…**, soltándolos en la ventana o en el icono del Dock, o con **Abrir con → Winery** en el Finder.
+- **Herramientas:** configuración de Wine, Editor del Registro, Símbolo del sistema, Explorador de archivos, Administrador de tareas, Agregar o quitar programas, disco C: en el Finder y forzar la salida de toda una botella.
+- **Registro** con la salida de Wine en directo y un modo detallado para resolver problemas.
+- Diseño **Liquid Glass** en macOS 26, materiales translúcidos en versiones anteriores.
+- En **español e inglés**, según el idioma del sistema.
 
 ## Requisitos
 
-- macOS 14 (Sonoma) o posterior. El estilo Liquid Glass necesita macOS 26.
-- En Mac con Apple Silicon, Rosetta 2 (`softwareupdate --install-rosetta`).
-- **Wine** de WineHQ en `/Applications` (`Wine Stable.app`, `Wine Staging.app` o `Wine Devel.app`).
-- **Winetricks**, para los requisitos y Añadir carpeta.
+| | |
+|---|---|
+| **macOS** | 14 Sonoma o posterior (Liquid Glass necesita macOS 26) |
+| **Rosetta 2** | En Apple silicon: `softwareupdate --install-rosetta` |
+| **Wine** | De WineHQ, en `/Aplicaciones` (`Wine Stable`, `Wine Staging` o `Wine Devel`) |
+| **Winetricks** | Para los requisitos y Añadir carpeta |
 
 ### Instalar Wine y Winetricks
 
 1. Descarga `wine-stable-…-macos-x64.tar.xz` de las [compilaciones oficiales de WineHQ para macOS](https://github.com/Gcenx/macOS_Wine_builds/releases).
-2. Descomprímelo y mueve `Wine Stable.app` a `/Applications`.
-3. Wine no está notarizado por Apple. Si macOS lo bloquea, quita la cuarentena:
+2. Descomprímelo y mueve `Wine Stable.app` a `/Aplicaciones`.
+3. Wine no está notarizado por Apple. Si macOS lo bloquea, quítale la cuarentena:
    ```bash
    xattr -dr com.apple.quarantine "/Applications/Wine Stable.app"
    ```
@@ -49,15 +114,37 @@ Winery guarda tus programas de Windows en **botellas**: Windows aislados, cada u
    brew install winetricks
    ```
 
-## Instalar Winery
+### Instalar Winery
 
-Descarga `Winery.zip` de [Releases](../../releases), descomprímelo y mueve `Winery.app` a `/Applications`.
+Descarga `Winery.zip` desde [Releases](../../releases), descomprímelo y mueve `Winery.app` a `/Aplicaciones`.
 
-Winery no está notarizada. La primera vez, haz clic derecho sobre la app → **Abrir**, o ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+> [!NOTE]
+> Winery no está notarizado. La primera vez, haz clic derecho en la app y elige **Abrir**, o ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
 
-### Compilar desde el código
+## Conviene saber
 
-Necesitas Xcode o las Command Line Tools (Swift 5.10 o posterior; el estilo Liquid Glass necesita el SDK de macOS 26).
+- Las botellas están en `~/Library/Application Support/Winery/Bottles`. Cada una es un `WINEPREFIX` normal, así que también funciona con Wine desde la Terminal.
+- Los programas se ejecutan con tus permisos y pueden leer tu carpeta personal. Abre solo programas de fuentes en las que confíes.
+- Winery desactiva `winemenubuilder`, así que Wine nunca crea accesos ni asociaciones de archivos fuera de la botella, y nunca ejecuta los instaladores de una carpeta sin enseñártelo antes.
+
+<details>
+<summary><b>Por dentro</b></summary>
+
+<br>
+
+- **DirectX 11:** el Direct3D propio de Wine no puede crear dispositivos DirectX 11 en macOS. Winery incluye DXVK-macOS (fijado a una versión y comprobado por SHA-256 al compilar) y lo activa por botella en **Herramientas**.
+- **Ratón en Unity 6:** Unity 6 lee el ratón como «puntero» (`EnableMouseInPointer`), algo que Wine no admite ([bug 53847](https://bugs.winehq.org/show_bug.cgi?id=53847)), así que los clics nunca llegan. Winery abre los programas con `winerylaunch.exe`, que carga `winerypointer.dll` para convertir el ratón en entrada de puntero como hace Windows. Los programas que no lo piden no notan nada. El código está en `Native/`.
+- **Instaladores de la carpeta:** las copias idénticas a las de Microsoft (comprobadas por SHA-256) pasan por la caché de Winetricks; las de Visual C++, DirectX y OpenAL se instalan directamente con los mismos ajustes que usa Winetricks.
+- **Ver qué detectaría Añadir carpeta**, sin abrir la app:
+  ```bash
+  /Applications/Winery.app/Contents/MacOS/Winery --analyze "/ruta/a/la/carpeta"
+  ```
+
+</details>
+
+## Compilar desde el código
+
+Necesitas Xcode o las Command Line Tools (Swift 5.10 o posterior; Liquid Glass necesita el SDK de macOS 26).
 
 ```bash
 git clone https://github.com/aldanlt/winery.git
@@ -65,32 +152,12 @@ cd winery
 ./build.sh
 ```
 
-La app queda en `build.noindex/Winery.app`.
-
-## Cómo se usa
-
-1. Pulsa **+** y crea una botella (por ejemplo, «Juegos» con Windows 10).
-2. Pulsa **Añadir carpeta…** (o arrastra una carpeta a la ventana) y elige la carpeta del programa. Revisa el archivo principal y los requisitos, y pulsa **Dejar listo**.
-3. Cuando termine, abre el programa desde **Programas → Fijados**.
-
-También puedes instalar un programa con **Abrir archivo…** y su instalador; aparecerá en **Instalados (menú Inicio)**.
-
-Las botellas se guardan en `~/Library/Application Support/Winery/Bottles`. Cada una es un `WINEPREFIX` normal, así que también puedes usarla con Wine desde la terminal.
-
-Para ver qué detectaría Añadir carpeta sin abrir la interfaz:
-
-```bash
-/Applications/Winery.app/Contents/MacOS/Winery --analyze "/ruta/a/la/carpeta"
-```
+La app queda en `build.noindex/Winery.app`. Con [mingw-w64](https://www.mingw-w64.org/) instalado (`brew install mingw-w64`), `build.sh` también recompila las piezas de Windows de `Native/`; sin él, usa las copias ya compiladas de `Resources/native`.
 
 ## Traducciones
 
-El idioma original es el inglés. Las traducciones están en `Resources/<idioma>.lproj/Localizable.strings`. Para añadir un idioma, copia `Resources/es.lproj`, traduce la parte derecha de cada línea y añade el código del idioma a `CFBundleLocalizations` en `Resources/Info.plist`.
-
-## Seguridad
-
-Los programas que abres con Wine se ejecutan con tus permisos y pueden leer y escribir en tu carpeta de usuario. Abre solo programas de fuentes de confianza. Winery desactiva `winemenubuilder` para que Wine no cree accesos directos ni asociaciones de archivos fuera de la botella, y nunca ejecuta los instaladores de requisitos que trae una carpeta.
+El inglés es el idioma de origen. Las traducciones están en `Resources/<idioma>.lproj/Localizable.strings`. Para añadir una, copia `Resources/es.lproj`, traduce la parte derecha de cada línea y añade el código del idioma a `CFBundleLocalizations` en `Resources/Info.plist`. Los pull requests son bienvenidos.
 
 ## Licencia
 
-[MIT](LICENSE). Winery no está afiliada a WineHQ, CodeWeavers, Whisky ni Microsoft.
+[MIT](LICENSE). Winery no está afiliado a WineHQ, CodeWeavers, Whisky ni Microsoft.
