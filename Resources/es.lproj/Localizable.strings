@@ -174,3 +174,9 @@
 "“%@” is no longer in its bottle. Open Winery to add it again." = "«%@» ya no está en su botella. Abre Winery para añadirlo de nuevo.";
 "“%@” is now a Mac app: open it from Launchpad, Spotlight or the Dock." = "«%@» ya es una app de Mac: ábrela desde el Launchpad, Spotlight o el Dock.";
 "“%@” is ready: open it from Programs with one click." = "«%@» está listo: ábrelo desde Programas con un clic.";
+
+"Icon" = "Icono";
+"Colour" = "Color";
+"Change Icon" = "Cambiar icono";
+"%@ · %lld apps" = "%1$@ · %2$lld apps";
+"%@ · 1 app" = "%@ · 1 app";

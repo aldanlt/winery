@@ -83,6 +83,7 @@ struct BottleHeader: View {
     var addFolder: (URL) -> Void
     @State private var editingName = false
     @State private var newName = ""
+    @State private var choosingIcon = false
 
     private var busy: String? { store.busy[bottle.id] }
     private var ready: Bool { bottle.isInitialized && busy == nil }
@@ -90,9 +91,10 @@ struct BottleHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "wineglass.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(Color.winery.gradient)
+                Button { choosingIcon = true } label: { BottleIconTile(config: bottle.config, side: 46) }
+                    .buttonStyle(.plain)
+                    .help("Change Icon")
+                    .popover(isPresented: $choosingIcon, arrowEdge: .bottom) { BottleIconPicker(bottle: bottle) }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(bottle.config.name).font(.title.bold())

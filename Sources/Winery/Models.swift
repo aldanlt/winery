@@ -57,6 +57,9 @@ struct BottleConfig: Codable, Hashable {
     var created = Date()
     /// DirectX 10/11 through Vulkan (DXVK). Optional so older winery.json files still load.
     var dxvk: Bool?
+    /// Preset icon and colour (BottleIcon). Optional so older winery.json files still load.
+    var icon: String?
+    var iconColor: String?
 }
 
 /// A bottle is a folder used as a WINEPREFIX (an isolated "Windows"),

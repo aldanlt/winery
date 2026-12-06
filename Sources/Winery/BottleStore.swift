@@ -174,6 +174,14 @@ final class BottleStore: ObservableObject {
         if let i = bottles.firstIndex(where: { $0.id == b.id }) { bottles[i] = b }
     }
 
+    /// Changes the bottle's preset icon, its colour, or both (nil keeps the current one).
+    func setIcon(_ symbol: String?, color: String?, in b: Bottle) {
+        var copy = bottle(b.id) ?? b
+        if let symbol { copy.config.icon = symbol }
+        if let color { copy.config.iconColor = color }
+        update(copy)
+    }
+
     func rename(_ b: Bottle, to name: String) {
         var copy = bottle(b.id) ?? b
         copy.config.name = name

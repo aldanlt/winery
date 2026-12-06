@@ -13,13 +13,19 @@ struct ContentView: View {
                 Section("Bottles") {
                     ForEach(store.bottles) { b in
                         HStack(spacing: 10) {
-                            Image(systemName: "wineglass.fill")
-                                .foregroundStyle(Color.winery.gradient)
-                            Text(b.config.name)
+                            BottleIconTile(config: b.config)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(b.config.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                Text(b.config.pinned.isEmpty ? b.config.windowsVersion.label
+                                     : b.config.pinned.count == 1
+                                     ? String(localized: "\(b.config.windowsVersion.label) · 1 app")
+                                     : String(localized: "\(b.config.windowsVersion.label) · \(b.config.pinned.count) apps"))
+                                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                            }
                             Spacer()
                             if store.busy[b.id] != nil { ProgressView().controlSize(.small) }
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 5)
                         .tag(b.id)
                         .contextMenu {
                             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([b.url]) }
@@ -29,7 +35,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 210, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
             .toolbar {
                 ToolbarItem {
                     Button { showCreate = true } label: { Label("New Bottle", systemImage: "plus") }
